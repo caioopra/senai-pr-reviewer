@@ -16,7 +16,7 @@ def _get_reviewer():
     global _reviewer
     if _reviewer is None:
         config.require_gemini_key()
-        llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0)
+        llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite", temperature=0)
         _reviewer = llm.with_structured_output(ReviewResult, method="json_schema")
     return _reviewer
 
