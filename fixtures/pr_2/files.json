@@ -1,0 +1,26 @@
+[
+  {
+    "sha": "f6f6f6f",
+    "filename": "app/webhooks.py",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 2,
+    "changes": 4,
+    "blob_url": "https://github.com/acme/orders-api/blob/f6f6f6f/app/webhooks.py",
+    "raw_url": "https://github.com/acme/orders-api/raw/f6f6f6f/app/webhooks.py",
+    "contents_url": "https://api.github.com/repos/acme/orders-api/contents/app/webhooks.py?ref=f6f6f6f",
+    "patch": "@@ -4,8 +4,8 @@\n TIMEOUT = 5.0\n \n \n-def dispatch(url: str, payload: dict) -> bool:\n+def dispatch(url: str, event_payload: dict) -> bool:\n     \"\"\"Envia o payload do webhook e retorna se deu certo.\"\"\"\n     client = httpx.Client(timeout=TIMEOUT)\n-    resp = client.post(url, json=payload)\n+    resp = client.post(url, json=event_payload)\n     return resp.status_code == 200"
+  },
+  {
+    "sha": "a7a7a7a",
+    "filename": "app/routes.py",
+    "status": "modified",
+    "additions": 3,
+    "deletions": 3,
+    "changes": 6,
+    "blob_url": "https://github.com/acme/orders-api/blob/a7a7a7a/app/routes.py",
+    "raw_url": "https://github.com/acme/orders-api/raw/a7a7a7a/app/routes.py",
+    "contents_url": "https://api.github.com/repos/acme/orders-api/contents/app/routes.py?ref=a7a7a7a",
+    "patch": "@@ -7,7 +7,7 @@\n @app.get(\"/orders/<int:order_id>\")\n def get_order_route(order_id: int):\n     from app.db import get_order\n-    order = get_order(order_id)\n-    if order is None:\n+    order_data = get_order(order_id)\n+    if order_data is None:\n         return jsonify({\"error\": \"not found\"}), 404\n-    return jsonify(order)\n+    return jsonify(order_data)"
+  }
+]

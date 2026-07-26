@@ -1,0 +1,50 @@
+[
+  {
+    "sha": "a1a1a1a",
+    "filename": "app/webhooks.py",
+    "status": "modified",
+    "additions": 5,
+    "deletions": 2,
+    "changes": 7,
+    "blob_url": "https://github.com/acme/orders-api/blob/a1a1a1a/app/webhooks.py",
+    "raw_url": "https://github.com/acme/orders-api/raw/a1a1a1a/app/webhooks.py",
+    "contents_url": "https://api.github.com/repos/acme/orders-api/contents/app/webhooks.py?ref=a1a1a1a",
+    "patch": "@@ -7,5 +7,8 @@\n def dispatch(url: str, payload: dict) -> bool:\n     \"\"\"Envia o payload do webhook e retorna se deu certo.\"\"\"\n     client = httpx.Client(timeout=TIMEOUT)\n-    resp = client.post(url, json=payload)\n-    return resp.status_code == 200\n+    while True:\n+        resp = client.post(url, json=payload)\n+        if resp.status_code == 429:\n+            continue\n+        return resp.status_code == 200"
+  },
+  {
+    "sha": "b2b2b2b",
+    "filename": "app/db.py",
+    "status": "modified",
+    "additions": 9,
+    "deletions": 0,
+    "changes": 9,
+    "blob_url": "https://github.com/acme/orders-api/blob/b2b2b2b/app/db.py",
+    "raw_url": "https://github.com/acme/orders-api/raw/b2b2b2b/app/db.py",
+    "contents_url": "https://api.github.com/repos/acme/orders-api/contents/app/db.py?ref=b2b2b2b",
+    "patch": "@@ -10,3 +10,12 @@\n     row = cur.fetchone()\n     conn.close()\n     return dict(row) if row else None\n+\n+\n+def search_orders(customer_name: str) -> list[dict]:\n+    conn = sqlite3.connect(DB_PATH)\n+    query = f\"SELECT * FROM orders WHERE customer = '{customer_name}'\"\n+    cur = conn.execute(query)\n+    rows = cur.fetchall()\n+    conn.close()\n+    return [dict(r) for r in rows]"
+  },
+  {
+    "sha": "c3c3c3c",
+    "filename": "app/routes.py",
+    "status": "modified",
+    "additions": 8,
+    "deletions": 1,
+    "changes": 9,
+    "blob_url": "https://github.com/acme/orders-api/blob/c3c3c3c/app/routes.py",
+    "raw_url": "https://github.com/acme/orders-api/raw/c3c3c3c/app/routes.py",
+    "contents_url": "https://api.github.com/repos/acme/orders-api/contents/app/routes.py?ref=c3c3c3c",
+    "patch": "@@ -1,5 +1,5 @@\n \"\"\"Rotas HTTP do servico de pedidos.\"\"\"\n-from flask import Flask, jsonify\n+from flask import Flask, jsonify, request\n \n app = Flask(__name__)\n \n@@ -11,3 +11,10 @@\n     if order is None:\n         return jsonify({\"error\": \"not found\"}), 404\n     return jsonify(order)\n+\n+\n+@app.get(\"/orders/search\")\n+def search_orders_route():\n+    from app.db import search_orders\n+    name = request.args.get(\"customer\", \"\")\n+    return jsonify(search_orders(name))"
+  },
+  {
+    "sha": "d4d4d4d",
+    "filename": "app/utils.py",
+    "status": "modified",
+    "additions": 4,
+    "deletions": 4,
+    "changes": 8,
+    "blob_url": "https://github.com/acme/orders-api/blob/d4d4d4d/app/utils.py",
+    "raw_url": "https://github.com/acme/orders-api/raw/d4d4d4d/app/utils.py",
+    "contents_url": "https://api.github.com/repos/acme/orders-api/contents/app/utils.py?ref=d4d4d4d",
+    "patch": "@@ -1,11 +1,11 @@\n \"\"\"Funcoes utilitarias diversas.\"\"\"\n \n \n-def format_amount(amount_cents):\n-    reais = amount_cents / 100\n+def format_amount(cents: int) -> str:\n+    reais = cents / 100\n     return f\"R$ {reais:.2f}\"\n \n \n-def build_headers(token):\n-    headers = {\"Authorization\": f\"Bearer {token}\"}\n+def build_headers(api_token: str) -> dict:\n+    headers = {\"Authorization\": f\"Bearer {api_token}\"}\n     return headers"
+  }
+]

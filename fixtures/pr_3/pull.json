@@ -1,0 +1,29 @@
+{
+  "number": 3,
+  "title": "chore: bump deps and add order export",
+  "body": "Atualiza dependencias e adiciona exportacao de pedidos para CSV, usada no job noturno que exporta o dia inteiro de pedidos (na casa de dezenas de milhares de registros).",
+  "state": "open",
+  "user": {
+    "login": "carla-dev",
+    "id": 1003
+  },
+  "html_url": "https://github.com/acme/orders-api/pull/3",
+  "created_at": "2026-07-22T11:00:00Z",
+  "additions": 176,
+  "deletions": 152,
+  "changed_files": 4,
+  "head": {
+    "sha": "2222222222222222222222222222222222222b",
+    "ref": "carla-dev/bump-and-export",
+    "repo": {
+      "full_name": "acme/orders-api"
+    }
+  },
+  "base": {
+    "sha": "0000000000000000000000000000000000000f",
+    "ref": "main",
+    "repo": {
+      "full_name": "acme/orders-api"
+    }
+  }
+}

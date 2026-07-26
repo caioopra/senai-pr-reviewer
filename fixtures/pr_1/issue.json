@@ -1,0 +1,19 @@
+{
+  "number": 42,
+  "title": "Webhook de pedido falha silenciosamente quando o parceiro esta com rate limit",
+  "body": "Alguns parceiros comecaram a devolver HTTP 429 durante picos de trafego. Hoje o dispatcher desiste na primeira falha e o pedido nunca chega ao parceiro. Precisamos de retry, respeitando o Retry-After quando o parceiro mandar.",
+  "state": "open",
+  "user": {
+    "login": "suporte-acme",
+    "id": 2002
+  },
+  "html_url": "https://github.com/acme/orders-api/issues/42",
+  "labels": [
+    {
+      "name": "bug"
+    },
+    {
+      "name": "webhooks"
+    }
+  ]
+}

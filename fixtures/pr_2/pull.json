@@ -1,0 +1,29 @@
+{
+  "number": 2,
+  "title": "refactor: rename payload variable",
+  "body": "Apenas renomeia variaveis locais para ficar mais claro. Sem mudanca de comportamento.",
+  "state": "open",
+  "user": {
+    "login": "bruno-dev",
+    "id": 1002
+  },
+  "html_url": "https://github.com/acme/orders-api/pull/2",
+  "created_at": "2026-07-21T09:00:00Z",
+  "additions": 5,
+  "deletions": 5,
+  "changed_files": 2,
+  "head": {
+    "sha": "1111111111111111111111111111111111111a",
+    "ref": "bruno-dev/rename-payload",
+    "repo": {
+      "full_name": "acme/orders-api"
+    }
+  },
+  "base": {
+    "sha": "0000000000000000000000000000000000000f",
+    "ref": "main",
+    "repo": {
+      "full_name": "acme/orders-api"
+    }
+  }
+}
