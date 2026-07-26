@@ -1,0 +1,26 @@
+[project]
+name = "pr-reviewer"
+version = "0.1.0"
+description = "Agente LangGraph que revisa Pull Requests e publica comentarios na diff."
+readme = "README.md"
+authors = [
+    { name = "Caio Pra Silva", email = "caioprsilva@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "langgraph>=1.0.6",
+    "langchain-google-genai>=4.0.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.9.0",
+    "python-dotenv>=1.0.1",
+    "rich>=13.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.31,<0.12.0"]
+build-backend = "uv_build"
