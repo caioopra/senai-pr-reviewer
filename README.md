@@ -64,3 +64,68 @@ publicou algo).
 - Nao bloqueia merge.
 - Nao aprova PR. O review sempre sai como `COMMENT` ou `REQUEST_CHANGES`,
   nunca `APPROVE`.
+
+## Aula 2
+
+Esta aula vive na branch `aula2` (nao faca merge dela, a demo troca de
+branch ao vivo pra mostrar antes/depois). Em relacao a Aula 1: `app/` deixa
+de ser so um texto de fixture e vira um pacote Python real e executavel (o
+`acme/orders-api`); o agente ganha `src/pr_reviewer/testgen/`, que gera
+cenario de teste a partir do criterio de aceitacao, audita a qualidade desse
+teste (assercao fraca, mutation score, falhar-antes) e refina o teste em
+loop com limite de autonomia; e o `mutmut` entra como dependencia de
+mutation testing.
+
+### As tres demos
+
+```bash
+# Demo 1: gera cenarios de teste a partir do criterio de aceitacao do ticket
+uv run python -m pr_reviewer.testgen.scenarios --issue 42
+uv run python -m pr_reviewer.testgen.scenarios --issue 43 --strict
+
+# Demo 2: compara suite gerada do codigo vs suite gerada do criterio
+uv run python -m pr_reviewer.testgen.oracle_check --scenario 3
+uv run mutmut run
+
+# Demo 3: loop de refino do teste, com e sem guarda de autonomia
+uv run python -m pr_reviewer.testgen.loop --scenario 3 --max-iterations 3
+uv run python -m pr_reviewer.testgen.loop --scenario 3 --allow-source-edits
+```
+
+A Demo 2 precisa que a Demo 1 ja tenha rodado para o ticket 42 (ela le
+`out/scenarios/issue_42.json`); o mesmo vale pra Demo 3.
+
+**Nota sobre o `mutmut run`:** o slide mostrava
+`mutmut run --paths-to-mutate app/refunds.py`. O mutmut 2.x (que suporta essa
+flag) quebra neste projeto porque nao roda em Python 3.14; o mutmut 3.x
+funciona, mas removeu `--paths-to-mutate` da CLI - a configuracao agora vive
+em `[tool.mutmut]` no `pyproject.toml` (`source_paths`, `only_mutate`). Por
+isso o comando correto e so `uv run mutmut run`, sem argumento.
+
+### Rodando sem rede (`--recorded`)
+
+Todo comando das tres demos aceita `--recorded`: em vez de chamar o Gemini,
+ele carrega uma saida gravada em `fixtures/recorded/`. Use isso se a rede
+cair no meio da aula ou se a cota gratuita do dia acabar (o free tier do
+`gemini-2.5-flash` e de 20 requisicoes por dia por projeto - some rapido
+testando as tres demos, tenha o `--recorded` como plano B sempre a mao).
+
+### Os bugs plantados (pra quem for estudar depois)
+
+`app/orders.py` e `app/refunds.py` tem dois bugs de proposito, ambos de
+fronteira/arredondamento:
+
+- **Fronteira de prazo**: `can_cancel` compara com `<` em vez de `<=`, entao
+  um pedido cancelado exatamente 24 horas apos a criacao e recusado, quando
+  a regra diz "ate 24 horas" (inclusive).
+- **Arredondamento**: `calculate_refund` trunca o valor do estorno em vez de
+  arredondar para o centavo mais proximo. So diverge do correto quando a
+  taxa cai exatamente na metade do centavo (ex: pedido de R$ 50,25, taxa de
+  2%): valores "redondos" (R$ 10,00, R$ 99,99, R$ 150,00) dao o mesmo
+  resultado nas duas versoes.
+
+`variants/base/` e `variants/fixed/` sao copias estaticas do "antes" e do
+"depois" desses bugs (o `tests/test_boundary.py` prova que a divergencia
+existe so nesses dois pontos). Um teste gerado a partir do codigo tende a
+nao pegar nenhum dos dois; um teste gerado a partir do criterio de
+aceitacao, sim - esse contraste e o assunto da Demo 2.

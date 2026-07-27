@@ -12,3 +12,9 @@ wheels/
 # Segredos e estado local
 .env
 .pr_reviewer_state.json
+
+# Artefatos gerados da Aula 2 (testgen)
+out/
+mutants/
+mutmut-cicd-stats.json
+.mutmut-cache
