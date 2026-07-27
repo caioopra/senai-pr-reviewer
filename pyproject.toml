@@ -19,6 +19,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
+    # mutmut 2.x quebra em Python 3.14 (TypeError ao tentar copiar um objeto
+    # interno do pytest); mutmut 3.x roda bem aqui, mas removeu
+    # --paths-to-mutate da CLI (config so via [tool.mutmut] abaixo). Por isso
+    # o comando do slide virou "uv run mutmut run" sem argumento.
+    "mutmut>=3,<4",
     "pytest-cov>=7.1.0",
 ]
 
@@ -26,6 +31,16 @@ dev = [
 # permite "import app" nos testes do projeto (app/ nao e um pacote instalado,
 # so um diretorio na raiz do repo)
 pythonpath = ["."]
+
+[tool.mutmut]
+source_paths = ["app"]
+only_mutate = ["app/refunds.py"]
+# variants/ nao faz parte do source_paths (nao e mutado) mas tests/test_boundary.py
+# importa dele, entao precisa ser copiado junto pra mutants/ na hora do teste
+also_copy = ["variants"]
+# so test_boundary.py: os outros arquivos em tests/ testam o agente
+# (pr_reviewer), nao o app/, e nao precisam rodar a cada mutante
+pytest_add_cli_args_test_selection = ["tests/test_boundary.py"]
 
 [build-system]
 requires = ["uv_build>=0.11.31,<0.12.0"]

@@ -1,11 +1,16 @@
 """Demo 2: audita duas suites de teste (from-code vs from-criteria) geradas
 para o mesmo cenario, comparando resultado contra o app com bug e contra o
-corrigido, falhar-antes, assercoes fracas e cobertura.
+corrigido, falhar-antes, assercoes fracas, cobertura e mutation score.
 
     uv run python -m pr_reviewer.testgen.oracle_check --scenario 3
+    uv run mutmut run
 """
 
 import argparse
+import os
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 from rich.console import Console
@@ -19,6 +24,7 @@ from pr_reviewer.testgen.schema import OracleAudit, Scenario, ScenarioSet, WeakA
 console = Console()
 
 MODULO_ALVO = config.PROJECT_ROOT / "app" / "refunds.py"
+FUNCAO_ALVO = "calculate_refund"  # cenario SC-03 e sobre esta funcao, nao sobre refund_order
 REFERENCIA = [
     config.PROJECT_ROOT / "app" / "orders.py",
     config.PROJECT_ROOT / "app" / "refunds.py",
@@ -71,11 +77,76 @@ def _falhou_antes(suite_path: Path) -> dict[str, bool]:
     return resultado
 
 
+def _mutmut_env() -> dict[str, str]:
+    return {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "LANG": "C.UTF-8",
+    }
+
+
+def mutation_score(suite_path: Path, timeout: int = 120) -> tuple[float | None, list[str]]:
+    """Mutation testing isolado do app/refunds.py contra uma suite. Muta a
+    versao corrigida (variants/fixed), nunca a com bug: mutmut exige que o
+    baseline (sem mutacao) passe, e so a versao corrigida passa de verdade.
+
+    O placar considera so os mutantes de FUNCAO_ALVO: refunds.py tambem tem
+    refund_order, que nenhuma das duas suites testa de proposito para este
+    cenario, e so acrescentaria ruido ao placar."""
+    with tempfile.TemporaryDirectory(prefix="testgen_mutmut_") as tmp:
+        temp_dir = Path(tmp)
+        app_dir = temp_dir / "app"
+        app_dir.mkdir()
+        base_app = config.PROJECT_ROOT / "app"
+        fixed_dir = config.PROJECT_ROOT / "variants" / "fixed"
+        (app_dir / "__init__.py").write_text((base_app / "__init__.py").read_text())
+        (app_dir / "payments.py").write_text((base_app / "payments.py").read_text())
+        (app_dir / "orders.py").write_text((fixed_dir / "orders.py").read_text())
+        (app_dir / "refunds.py").write_text((fixed_dir / "refunds.py").read_text())
+
+        tests_dir = temp_dir / "tests"
+        tests_dir.mkdir()
+        (tests_dir / suite_path.name).write_text(suite_path.read_text())
+
+        (temp_dir / "setup.cfg").write_text("[mutmut]\nsource_paths=app\nonly_mutate=app/refunds.py\n")
+
+        env = _mutmut_env()
+        try:
+            subprocess.run(
+                [sys.executable, "-m", "mutmut", "run"],
+                cwd=temp_dir, env=env, capture_output=True, text=True, timeout=timeout,
+            )
+            listagem = subprocess.run(
+                [sys.executable, "-m", "mutmut", "results", "--all", "true"],
+                cwd=temp_dir, env=env, capture_output=True, text=True, timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            return None, []
+
+        mutantes = []
+        for linha in listagem.stdout.splitlines():
+            linha = linha.strip()
+            if ":" not in linha or FUNCAO_ALVO not in linha:
+                continue
+            nome, status = (parte.strip() for parte in linha.rsplit(":", 1))
+            mutantes.append((nome, status))
+
+        if not mutantes:
+            return None, []
+
+        sobreviventes = [nome for nome, status in mutantes if status == "survived"]
+        killed = sum(1 for _, status in mutantes if status == "killed")
+        score = killed / len(mutantes)
+        return score, sobreviventes
+
+
 def audit_suite(nome_suite: str, suite_path: Path) -> tuple[OracleAudit, float | None]:
     contra_current = runner.run_suite([suite_path], "current", measure_coverage=True)
     contra_fixed = runner.run_suite([suite_path], "fixed")
     falhou_antes = _falhou_antes(suite_path)
     fracas = analyze_file(suite_path)
+    score, sobreviventes = mutation_score(suite_path)
 
     audit = OracleAudit(
         suite=nome_suite,
@@ -84,8 +155,8 @@ def audit_suite(nome_suite: str, suite_path: Path) -> tuple[OracleAudit, float |
         passou_contra_fixed=len(contra_fixed.passed),
         falhou_antes=falhou_antes,
         assercoes_fracas=fracas,
-        mutation_score=None,
-        mutantes_sobreviventes=[],
+        mutation_score=score,
+        mutantes_sobreviventes=sobreviventes,
     )
     return audit, contra_current.coverage_percent
 
@@ -101,6 +172,18 @@ def print_weak_assertions(nome_suite: str, fracas: list[WeakAssertion]) -> None:
     for f in fracas:
         table.add_row(str(f.line), f.regra, f.trecho)
     console.print(table)
+
+
+def print_survivors(nome_suite: str, audit: OracleAudit) -> None:
+    if audit.mutation_score is None:
+        console.print(f"[dim]{nome_suite}: mutation score nao calculado[/dim]")
+        return
+    if not audit.mutantes_sobreviventes:
+        console.print(f"[green]{nome_suite}: nenhum mutante sobreviveu[/green]")
+        return
+    console.print(f"[red]{nome_suite}: mutantes sobreviventes (o teste nao percebe a mudanca):[/red]")
+    for nome in audit.mutantes_sobreviventes:
+        console.print(f"  - {nome}")
 
 
 def print_falhou_antes(nome_suite: str, audit: OracleAudit) -> None:
@@ -135,6 +218,11 @@ def print_comparative_table(audits: dict[str, OracleAudit], coverages: dict[str,
     )
     linha("assercoes fracas", [str(len(audits[n].assercoes_fracas)) for n in nomes])
     linha("cobertura", [f"{coverages[n]:.0f}%" if coverages[n] is not None else "n/d" for n in nomes])
+    linha(
+        "mutation score",
+        [f"{audits[n].mutation_score:.0%}" if audits[n].mutation_score is not None else "n/d" for n in nomes],
+    )
+    linha("mutantes sobreviventes", [str(len(audits[n].mutantes_sobreviventes)) for n in nomes])
     console.print(table)
 
 
@@ -181,6 +269,7 @@ def main():
         coverages[nome] = cobertura
         print_falhou_antes(nome, audit)
         print_weak_assertions(nome, audit.assercoes_fracas)
+        print_survivors(nome, audit)
         console.print()
 
     print_comparative_table(audits, coverages)
