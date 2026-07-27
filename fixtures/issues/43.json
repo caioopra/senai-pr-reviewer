@@ -1,0 +1,16 @@
+{
+  "number": 43,
+  "title": "Reembolso parcial de pedido",
+  "body": "Alguns clientes reclamam que receberam so parte do pedido (item quebrado, item faltando) e hoje a unica opcao e reembolsar o pedido inteiro ou nao reembolsar nada. Precisamos de reembolso parcial.\n\nIdeia geral: o cliente entra em contato, a gente confere o problema e devolve uma parte do valor pago, proporcional ao que deu errado.\n\nNao sei ainda todos os detalhes de como isso deve funcionar na pratica, mas precisamos disso o quanto antes porque esta gerando chamado de suporte todo dia.",
+  "state": "open",
+  "user": {
+    "login": "suporte-acme",
+    "id": 2002
+  },
+  "html_url": "https://github.com/acme/orders-api/issues/43",
+  "labels": [
+    { "name": "feature" },
+    { "name": "orders" },
+    { "name": "precisa-refinar" }
+  ]
+}

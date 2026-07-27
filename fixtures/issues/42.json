@@ -1,0 +1,15 @@
+{
+  "number": 42,
+  "title": "Permitir cancelamento de pedido com estorno automatico",
+  "body": "Hoje o cliente so consegue cancelar um pedido chamando o suporte. Queremos que ele mesmo cancele pelo app, com estorno automatico.\n\nCriterios de aceitacao:\n\n- Quem cancela precisa ser o dono do pedido (o `customer_id` do pedido tem que bater com quem esta pedindo o cancelamento). Outra pessoa nao pode cancelar o pedido de ninguem.\n- So da pra cancelar pedido que ainda esta como \"criado\". Pedido ja cancelado ou ja reembolsado nao cancela de novo.\n- O cliente pode cancelar em ate 24 horas apos a criacao do pedido. Depois disso, so o suporte cancela manualmente (fora do escopo deste ticket).\n- Ao cancelar, o sistema calcula e dispara o estorno automaticamente. O valor estornado e o valor pago menos a taxa de processamento (2% do valor pago), que nao e reembolsavel. O resultado tem que ser arredondado para o centavo mais proximo, nao truncado.\n  - Exemplo mais simples, so pra conferir a regra geral: um pedido de R$ 100,00 tem taxa de R$ 2,00 e estorno de R$ 98,00.\n  - Exemplo de borda: um pedido de R$ 50,25 tem taxa de processamento de R$ 1,005 (exatamente metade de um centavo). O estorno correto e R$ 49,25 (arredonda pra cima), nao R$ 49,24.\n- O pedido cancelado muda de status para \"cancelado\" e, depois que o estorno e confirmado, para \"reembolsado\".\n\nFora de escopo deste ticket: pedido parcialmente entregue, pedido com nota fiscal ja emitida.",
+  "state": "open",
+  "user": {
+    "login": "pm-acme",
+    "id": 3001
+  },
+  "html_url": "https://github.com/acme/orders-api/issues/42",
+  "labels": [
+    { "name": "feature" },
+    { "name": "orders" }
+  ]
+}
