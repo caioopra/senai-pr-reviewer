@@ -21,6 +21,11 @@ dev = [
     "pytest>=8.3.0",
 ]
 
+[tool.pytest.ini_options]
+# permite "import app" nos testes do projeto (app/ nao e um pacote instalado,
+# so um diretorio na raiz do repo)
+pythonpath = ["."]
+
 [build-system]
 requires = ["uv_build>=0.11.31,<0.12.0"]
 build-backend = "uv_build"
