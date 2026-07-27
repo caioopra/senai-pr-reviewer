@@ -1,0 +1,35 @@
+Cenario SC-03: Estorno com valor exatamente na metade do centavo arredonda para cima
+
+Auditando suite from-code (/home/caio/senai/pr-reviewer/out/suites/from_code/test_refunds.py)
+from-code: 4 teste(s) passam tanto na base quanto no fixed (nao provam a mudanca):
+  - test_refunds::test_calculate_refund_returns_int
+  - test_refunds::test_calculate_refund_round_value
+  - test_refunds::test_calculate_refund_another_round_value
+  - test_refunds::test_refund_order_calls_provider
+                    Assercoes fracas: from-code                    
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ linha ┃ regra                  ┃ trecho                         ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ 15    │ so_verifica_truthiness │ assert isinstance(result, int) │
+└───────┴────────────────────────┴────────────────────────────────┘
+from-code: mutantes sobreviventes (o teste nao percebe a mudanca):
+  - app.refunds.x_calculate_refund__mutmut_8
+
+Auditando suite from-criteria (/home/caio/senai/pr-reviewer/out/suites/from_criteria/test_sc_03.py)
+from-criteria: todos os testes falham na base e passam no fixed
+from-criteria: nenhuma assercao fraca detectada
+from-criteria: nenhum mutante sobreviveu
+
+            Comparativo from-code vs from-criteria            
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ metrica                        ┃ from-code ┃ from-criteria ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ total de testes                │ 4         │ 1             │
+│ passou contra app/ (com bug)   │ 4         │ 0             │
+│ passou contra fixed            │ 4         │ 1             │
+│ falhou_antes (prova a mudanca) │ 0/4       │ 1/1           │
+│ assercoes fracas               │ 1         │ 0             │
+│ cobertura                      │ 89%       │ 59%           │
+│ mutation score                 │ 88%       │ 100%          │
+│ mutantes sobreviventes         │ 1         │ 0             │
+└────────────────────────────────┴───────────┴───────────────┘

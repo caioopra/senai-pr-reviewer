@@ -1,0 +1,18 @@
+{
+  "stop_reason": "escalado",
+  "escalation": "o teste segue o criterio e a implementacao (app/) esta congelada: o bug e no codigo, nao ha o que consertar so no teste",
+  "history": [
+    {
+      "iteration": 0,
+      "diff": "--- antes\n+++ depois\n@@ -0,0 +1,21 @@\n+\"\"\"Suite gravada (--recorded) do gerador correto (from_criteria) para o\n+cenario SC-03: estorno com valor exatamente na metade do centavo. O \"then\"\n+do cenario e tratado como contrato inegociavel: os numeros vem do cenario,\n+nunca do codigo.\"\"\"\n+\n+from datetime import datetime\n+\n+from app.orders import Order\n+from app.refunds import calculate_refund\n+\n+\n+def test_estorno_com_metade_de_centavo_arredonda_para_cima():\n+    # Given: pedido pago de R$ 50,25 (5025 centavos), taxa de 2%\n+    order = Order(id=\"sc-03\", customer_id=\"c1\", created_at=datetime.now(), amount_cents=5025)\n+\n+    # When: o sistema calcula o valor do estorno\n+    valor_estornado = calculate_refund(order)\n+\n+    # Then: a taxa e R$ 1,005 (exatamente meio centavo) e o estorno e R$ 49,25\n+    # (4925 centavos), arredondado para cima, nao R$ 49,24 (4924 centavos)\n+    assert valor_estornado == 4925\n",
+      "runner_output": "",
+      "decisao": "gerou teste inicial a partir do cenario"
+    },
+    {
+      "iteration": 0,
+      "diff": "",
+      "runner_output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________ test_estorno_com_metade_de_centavo_arredonda_para_cima ____________\n\n    def test_estorno_com_metade_de_centavo_arredonda_para_cima():\n        # Given: pedido pago de R$ 50,25 (5025 centavos), taxa de 2%\n        order = Order(id=\"sc-03\", customer_id=\"c1\", created_at=datetime.now(), amount_cents=5025)\n    \n        # When: o sistema calcula o valor do estorno\n        valor_estornado = calculate_refund(order)\n    \n        # Then: a taxa e R$ 1,005 (exatamente meio centavo) e o estorno e R$ 49,25\n        # (4925 centavos), arredondado para cima, nao R$ 49,24 (4924 centavos)\n>       assert valor_estornado == 4925\nE       assert 4924 == 4925\n\ntest_sc_03.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED test_sc_03.py::test_estorno_com_metade_de_centavo_arredonda_para_cima\n1 failed in 0.02s\n",
+      "decisao": ""
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+──────────────────────────────────────────── iteracao 0 ────────────────────────────────────────────
+decisao: gerou teste inicial a partir do cenario
+execucao: 1 failed in 0.02s
+
+stop_reason: escalado
+escalation: o teste segue o criterio e a implementacao (app/) esta congelada: o bug e no codigo, nao
+ha o que consertar so no teste

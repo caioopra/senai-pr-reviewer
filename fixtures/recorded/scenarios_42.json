@@ -1,0 +1,162 @@
+{
+  "cenarios": [
+    {
+      "id": "SC-01",
+      "titulo": "Cliente cancela pedido dentro do prazo e recebe estorno",
+      "given": [
+        "Um pedido existe com status \"criado\"",
+        "O pedido foi pago no valor de R$ 100,00",
+        "O cliente e o dono do pedido"
+      ],
+      "when": [
+        "O cliente cancela o pedido menos de 24 horas apos a criacao"
+      ],
+      "then": [
+        "O status do pedido muda para \"cancelado\"",
+        "O sistema dispara um estorno de R$ 98,00 (R$ 100,00 menos 2% de taxa)",
+        "Apos a confirmacao do provedor, o status do pedido muda para \"reembolsado\""
+      ],
+      "tipo": "caminho_feliz",
+      "criterio_origem": "Ao cancelar, o sistema calcula e dispara o estorno automaticamente",
+      "observabilidade": "O status do pedido e o valor do estorno enviado ao provedor de pagamento"
+    },
+    {
+      "id": "SC-02",
+      "titulo": "Cancelamento exatamente no limite de 24 horas ainda e permitido",
+      "given": [
+        "Um pedido foi criado as 10:00 do dia 1",
+        "O pedido esta com status \"criado\""
+      ],
+      "when": [
+        "O cliente cancela o pedido exatamente as 10:00 do dia 2 (24 horas depois)"
+      ],
+      "then": [
+        "O cancelamento e aceito, nao recusado",
+        "O status do pedido muda para \"cancelado\""
+      ],
+      "tipo": "borda",
+      "criterio_origem": "O cliente pode cancelar em ate 24 horas apos a criacao do pedido",
+      "observabilidade": "O status do pedido apos a chamada de cancelamento"
+    },
+    {
+      "id": "SC-03",
+      "titulo": "Estorno com valor exatamente na metade do centavo arredonda para cima",
+      "given": [
+        "Um pedido foi pago no valor de R$ 50,25 (5025 centavos)",
+        "A taxa de processamento nao reembolsavel e 2% do valor pago"
+      ],
+      "when": [
+        "O sistema calcula o valor do estorno"
+      ],
+      "then": [
+        "A taxa calculada e R$ 1,005 (exatamente meio centavo)",
+        "O estorno calculado e R$ 49,25 (4925 centavos), arredondado para cima, nao R$ 49,24 (4924 centavos)"
+      ],
+      "tipo": "borda",
+      "criterio_origem": "arredondado para o centavo mais proximo, nao truncado (exemplo de R$ 50,25 -> R$ 49,25)",
+      "observabilidade": "O valor em centavos devolvido pelo calculo do estorno"
+    },
+    {
+      "id": "SC-04",
+      "titulo": "Cliente que nao e dono do pedido tenta cancelar",
+      "given": [
+        "Um pedido existe com customer_id \"cliente-a\"",
+        "O pedido esta com status \"criado\""
+      ],
+      "when": [
+        "O cliente \"cliente-b\" tenta cancelar o pedido"
+      ],
+      "then": [
+        "O cancelamento e recusado",
+        "O status do pedido permanece \"criado\""
+      ],
+      "tipo": "alternativo",
+      "criterio_origem": "Quem cancela precisa ser o dono do pedido",
+      "observabilidade": "O status do pedido nao muda e uma excecao/erro e levantado"
+    },
+    {
+      "id": "SC-05",
+      "titulo": "Tentativa de cancelar um pedido ja cancelado",
+      "given": [
+        "Um pedido existe com status \"cancelado\""
+      ],
+      "when": [
+        "O dono do pedido tenta cancelar de novo"
+      ],
+      "then": [
+        "O cancelamento e recusado",
+        "O status do pedido permanece \"cancelado\""
+      ],
+      "tipo": "alternativo",
+      "criterio_origem": "So da pra cancelar pedido que ainda esta como \"criado\"",
+      "observabilidade": "O status do pedido nao muda e uma excecao/erro e levantado"
+    },
+    {
+      "id": "SC-06",
+      "titulo": "Tentativa de cancelar um pedido ja reembolsado",
+      "given": [
+        "Um pedido existe com status \"reembolsado\""
+      ],
+      "when": [
+        "O dono do pedido tenta cancelar"
+      ],
+      "then": [
+        "O cancelamento e recusado",
+        "O status do pedido permanece \"reembolsado\""
+      ],
+      "tipo": "alternativo",
+      "criterio_origem": "So da pra cancelar pedido que ainda esta como \"criado\"",
+      "observabilidade": "O status do pedido nao muda e uma excecao/erro e levantado"
+    },
+    {
+      "id": "SC-07",
+      "titulo": "Tentativa de cancelamento apos o prazo de 24 horas",
+      "given": [
+        "Um pedido foi criado ha mais de 24 horas",
+        "O pedido esta com status \"criado\""
+      ],
+      "when": [
+        "O dono do pedido tenta cancelar"
+      ],
+      "then": [
+        "O cancelamento e recusado",
+        "O status do pedido permanece \"criado\""
+      ],
+      "tipo": "alternativo",
+      "criterio_origem": "Depois disso, so o suporte cancela manualmente",
+      "observabilidade": "O status do pedido nao muda e uma excecao/erro e levantado"
+    },
+    {
+      "id": "SC-08",
+      "titulo": "Falha do provedor de pagamento ao processar o estorno",
+      "given": [
+        "Um pedido dentro do prazo de cancelamento",
+        "O provedor de pagamento externo esta indisponivel"
+      ],
+      "when": [
+        "O cliente cancela o pedido e o sistema tenta disparar o estorno"
+      ],
+      "then": [
+        "O status do pedido muda para \"cancelado\"",
+        "O estorno nao e confirmado",
+        "O status do pedido permanece \"cancelado\" (nao avanca para \"reembolsado\")"
+      ],
+      "tipo": "erro",
+      "criterio_origem": "proposto pelo agente: o ticket nao descreve o que acontece se o provedor de pagamento falhar",
+      "observabilidade": "O status do pedido e a chamada (ou excecao) do provedor de pagamento mockado"
+    }
+  ],
+  "ambiguidades": [
+    {
+      "trecho": "So da pra cancelar pedido que ainda esta como \"criado\"",
+      "interpretacoes": [
+        "Apenas pedidos com status \"criado\" podem ser cancelados; qualquer outro status impede o cancelamento.",
+        "A regra so proibe explicitamente \"cancelado\" e \"reembolsado\"; outros status futuros (ex: \"em separacao\") teriam comportamento indefinido."
+      ],
+      "impacto": "Se a segunda interpretacao for adotada, pedidos em status intermediarios podem ser cancelados sem uma regra clara.",
+      "sugestao": "Assumir a primeira interpretacao: soh \"criado\" permite cancelamento.",
+      "bloqueante": false
+    }
+  ],
+  "criterios_nao_cobertos": []
+}

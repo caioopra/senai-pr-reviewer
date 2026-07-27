@@ -1,0 +1,42 @@
+{
+  "cenarios": [],
+  "ambiguidades": [
+    {
+      "trecho": "a gente confere o problema e devolve uma parte do valor pago",
+      "interpretacoes": [
+        "O agente de suporte decide manualmente o valor a reembolsar, caso a caso.",
+        "O cliente informa o valor ou o item afetado e o sistema calcula automaticamente a proporcao.",
+        "Existe uma regra fixa (ex: sempre 50%) aplicada automaticamente sem analise caso a caso."
+      ],
+      "impacto": "Se a autorizacao for manual mas o sistema for construido para automatico (ou vice-versa), o fluxo de aprovacao inteiro muda, incluindo quem tem permissao para acionar o reembolso.",
+      "sugestao": "Tratar como aprovacao manual de um agente de suporte, com o sistema so executando o estorno do valor informado.",
+      "bloqueante": true
+    },
+    {
+      "trecho": "devolve uma parte do valor pago, proporcional ao que deu errado",
+      "interpretacoes": [
+        "O frete e reembolsado proporcionalmente junto com o valor dos itens.",
+        "O frete nunca e reembolsado em reembolso parcial, so o valor dos itens.",
+        "O frete so e reembolsado se TODOS os itens do pedido forem afetados."
+      ],
+      "impacto": "Se o frete for indevidamente incluido ou excluido do calculo, o valor reembolsado fica sistematicamente errado para pedidos com frete.",
+      "sugestao": "Nao reembolsar frete em reembolso parcial (so no cancelamento total).",
+      "bloqueante": true
+    },
+    {
+      "trecho": "hoje a unica opcao e reembolsar o pedido inteiro ou nao reembolsar nada",
+      "interpretacoes": [
+        "Apos um reembolso parcial, o pedido muda de status para \"parcialmente_reembolsado\".",
+        "O status do pedido permanece \"entregue\" e o reembolso parcial fica so registrado no valor, sem mudar o status.",
+        "O pedido muda para \"reembolsado\" mesmo quando o reembolso foi so parcial."
+      ],
+      "impacto": "Se o status nao refletir corretamente um reembolso parcial, outras partes do sistema (ex: relatorios financeiros, elegibilidade para novo reembolso) podem tratar o pedido incorretamente.",
+      "sugestao": "Introduzir o status \"parcialmente_reembolsado\" como um novo estado distinto.",
+      "bloqueante": true
+    }
+  ],
+  "criterios_nao_cobertos": [
+    "Quem tem permissao para autorizar o reembolso parcial (cliente, suporte, automatico) nao esta definido.",
+    "O calculo da proporcao \"do que deu errado\" nao tem uma regra objetiva no ticket."
+  ]
+}

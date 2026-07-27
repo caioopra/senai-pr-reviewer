@@ -1,0 +1,72 @@
+                                         Caminho feliz (1)                                          
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ id    ┃ titulo                      ┃ then                        ┃ observabilidade              ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ SC-01 │ Cliente cancela pedido      │ O status do pedido muda     │ O status do pedido e o valor │
+│       │ dentro do prazo e recebe    │ para "cancelado"            │ do estorno enviado ao        │
+│       │ estorno                     │ O sistema dispara um        │ provedor de pagamento        │
+│       │                             │ estorno de R$ 98,00 (R$     │                              │
+│       │                             │ 100,00 menos 2% de taxa)    │                              │
+│       │                             │ Apos a confirmacao do       │                              │
+│       │                             │ provedor, o status do       │                              │
+│       │                             │ pedido muda para            │                              │
+│       │                             │ "reembolsado"               │                              │
+└───────┴─────────────────────────────┴─────────────────────────────┴──────────────────────────────┘
+                                             Borda (2)                                              
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ id    ┃ titulo                      ┃ then                        ┃ observabilidade              ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ SC-02 │ Cancelamento exatamente no  │ O cancelamento e aceito,    │ O status do pedido apos a    │
+│       │ limite de 24 horas ainda e  │ nao recusado                │ chamada de cancelamento      │
+│       │ permitido                   │ O status do pedido muda     │                              │
+│       │                             │ para "cancelado"            │                              │
+│ SC-03 │ Estorno com valor           │ A taxa calculada e R$ 1,005 │ O valor em centavos          │
+│       │ exatamente na metade do     │ (exatamente meio centavo)   │ devolvido pelo calculo do    │
+│       │ centavo arredonda para cima │ O estorno calculado e R$    │ estorno                      │
+│       │                             │ 49,25 (4925 centavos),      │                              │
+│       │                             │ arredondado para cima, nao  │                              │
+│       │                             │ R$ 49,24 (4924 centavos)    │                              │
+└───────┴─────────────────────────────┴─────────────────────────────┴──────────────────────────────┘
+                                          Alternativo (4)                                           
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ id    ┃ titulo                      ┃ then                         ┃ observabilidade             ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ SC-04 │ Cliente que nao e dono do   │ O cancelamento e recusado    │ O status do pedido nao muda │
+│       │ pedido tenta cancelar       │ O status do pedido permanece │ e uma excecao/erro e        │
+│       │                             │ "criado"                     │ levantado                   │
+│ SC-05 │ Tentativa de cancelar um    │ O cancelamento e recusado    │ O status do pedido nao muda │
+│       │ pedido ja cancelado         │ O status do pedido permanece │ e uma excecao/erro e        │
+│       │                             │ "cancelado"                  │ levantado                   │
+│ SC-06 │ Tentativa de cancelar um    │ O cancelamento e recusado    │ O status do pedido nao muda │
+│       │ pedido ja reembolsado       │ O status do pedido permanece │ e uma excecao/erro e        │
+│       │                             │ "reembolsado"                │ levantado                   │
+│ SC-07 │ Tentativa de cancelamento   │ O cancelamento e recusado    │ O status do pedido nao muda │
+│       │ apos o prazo de 24 horas    │ O status do pedido permanece │ e uma excecao/erro e        │
+│       │                             │ "criado"                     │ levantado                   │
+└───────┴─────────────────────────────┴──────────────────────────────┴─────────────────────────────┘
+                                              Erro (1)                                              
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ id    ┃ titulo                      ┃ then                        ┃ observabilidade              ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ SC-08 │ Falha do provedor de        │ O status do pedido muda     │ O status do pedido e a       │
+│       │ pagamento ao processar o    │ para "cancelado"            │ chamada (ou excecao) do      │
+│       │ estorno                     │ O estorno nao e confirmado  │ provedor de pagamento        │
+│       │                             │ O status do pedido          │ mockado                      │
+│       │                             │ permanece "cancelado" (nao  │                              │
+│       │                             │ avanca para "reembolsado")  │                              │
+└───────┴─────────────────────────────┴─────────────────────────────┴──────────────────────────────┘
+╭────────────────────────────────────────── Ambiguidade ───────────────────────────────────────────╮
+│ trecho: So da pra cancelar pedido que ainda esta como "criado"                                   │
+│ interpretacoes:                                                                                  │
+│   - Apenas pedidos com status "criado" podem ser cancelados; qualquer outro status impede o      │
+│ cancelamento.                                                                                    │
+│   - A regra so proibe explicitamente "cancelado" e "reembolsado"; outros status futuros (ex: "em │
+│ separacao") teriam comportamento indefinido.                                                     │
+│ impacto: Se a segunda interpretacao for adotada, pedidos em status intermediarios podem ser      │
+│ cancelados sem uma regra clara.                                                                  │
+│ sugestao: Assumir a primeira interpretacao: soh "criado" permite cancelamento. (default          │
+│ sugerido)                                                                                        │
+│ nao bloqueante                                                                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+nenhum criterio ficou de fora
+8 cenarios gravados em out/scenarios/issue_42.json
