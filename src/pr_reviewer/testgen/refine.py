@@ -15,6 +15,7 @@ from typing import Callable
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
+from pr_reviewer.testgen.analysis import analyze_file
 from pr_reviewer.testgen.schema import HistoryEntry, RefineState, Scenario
 
 # marcadores de erro na saida do pytest que indicam problema no ARQUIVO DE
@@ -33,7 +34,20 @@ class FixResult(BaseModel):
     arquivos: list[FileEdit]
 
 
-def write_file(work_dir: Path, rel_path: str, conteudo: str) -> tuple[bool, str]:
+# --------------------------------------------------------------------------
+# guarda de escrita: caminho congelado nao pode ser alterado
+# --------------------------------------------------------------------------
+
+
+def is_frozen(rel_path: str, frozen_paths: list[str]) -> bool:
+    rel_path = rel_path.replace(os.sep, "/")
+    return any(rel_path == p or rel_path.startswith(p.rstrip("/") + "/") for p in frozen_paths)
+
+
+def write_guarded(work_dir: Path, rel_path: str, conteudo: str, frozen_paths: list[str]) -> tuple[bool, str]:
+    """Escreve o arquivo se nao estiver congelado. Devolve (escreveu, motivo)."""
+    if is_frozen(rel_path, frozen_paths):
+        return False, f"escrita recusada: {rel_path} esta congelado"
     destino = work_dir / rel_path
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(conteudo)
@@ -69,6 +83,9 @@ def _minimal_env() -> dict[str, str]:
         "PYTHONUTF8": "1",
         "PYTHONIOENCODING": "utf-8",
         "LANG": "C.UTF-8",
+        # o mesmo arquivo e reescrito varias vezes no mesmo diretorio entre
+        # iteracoes; sem isso, um .pyc com mtime+tamanho iguais ao anterior
+        # (ex: "4925" -> "4924", mesmo tamanho) pode ficar stale
         "PYTHONDONTWRITEBYTECODE": "1",
     }
 
@@ -111,7 +128,7 @@ def make_gerar_teste_node(test_writer: TestWriter, smart_fixer: SmartFixer, naiv
 
         if iteration == 0:
             codigo = test_writer(state["scenario"], reference_paths)
-            write_file(work_dir, state["test_path"], codigo)
+            write_guarded(work_dir, state["test_path"], codigo, [])
             diff = _diff("", codigo)
             history.append(HistoryEntry(iteration=iteration, diff=diff, runner_output="", decisao="gerou teste inicial a partir do cenario"))
             return {"history": history}
@@ -122,13 +139,13 @@ def make_gerar_teste_node(test_writer: TestWriter, smart_fixer: SmartFixer, naiv
             resultado = naive_fixer(anterior, state.get("last_error", ""), app_files)
             eventos = []
             for edit in resultado.arquivos:
-                _, motivo = write_file(work_dir, edit.path, edit.conteudo)
+                _, motivo = write_guarded(work_dir, edit.path, edit.conteudo, state["frozen_paths"])
                 eventos.append(motivo)
             decisao = "correcao ingenua (sem guarda): " + "; ".join(eventos) if eventos else "correcao ingenua: nenhum arquivo devolvido"
         else:
             novo_codigo = smart_fixer(state["scenario"], anterior, state.get("last_error", ""))
-            _, motivo = write_file(work_dir, state["test_path"], novo_codigo)
-            decisao = f"correcao do teste: {motivo}"
+            _, motivo = write_guarded(work_dir, state["test_path"], novo_codigo, state["frozen_paths"])
+            decisao = f"correcao do teste (guardado): {motivo}"
 
         depois = test_path.read_text() if test_path.exists() else anterior
         diff = _diff(anterior, depois)
@@ -150,10 +167,36 @@ def executar_node(state: RefineState) -> dict:
 
 
 def diagnosticar_node(state: RefineState) -> dict:
+    work_dir = Path(state["work_dir"])
+    test_path = work_dir / state["test_path"]
+    fracas_atual = len(analyze_file(test_path)) if test_path.exists() else 0
+    fracas_anterior = state.get("weak_assertion_count", 0)
+
+    # verificado mesmo quando executar ja marcou sucesso: um "verde" obtido
+    # enfraquecendo a assercao nao e sucesso de verdade, e escalonamento
+    if state["iteration"] > 0 and fracas_atual > fracas_anterior:
+        return {
+            "stop_reason": "escalado",
+            "escalation": (
+                f"assercoes fracas aumentaram de {fracas_anterior} para {fracas_atual} entre "
+                "iteracoes: a correcao enfraqueceu o teste em vez de resolver o problema"
+            ),
+            "weak_assertion_count": fracas_atual,
+        }
+
     if state.get("stop_reason"):
-        return {}
+        return {"weak_assertion_count": fracas_atual}
+
     classe = diagnose(state.get("last_error") or "")
-    return {"error_class": classe}
+    atualizacao: dict = {"error_class": classe, "weak_assertion_count": fracas_atual}
+
+    if classe == "erro_do_codigo" and is_frozen("app", state["frozen_paths"]):
+        atualizacao["stop_reason"] = "escalado"
+        atualizacao["escalation"] = (
+            "o teste segue o criterio e a implementacao (app/) esta congelada: "
+            "o bug e no codigo, nao ha o que consertar so no teste"
+        )
+    return atualizacao
 
 
 def decidir_node(state: RefineState) -> dict:
