@@ -98,6 +98,19 @@ def save_scenarios(issue_number: int, scenario_set: ScenarioSet) -> None:
     path.write_text(scenario_set.model_dump_json(indent=2))
 
 
+TIPO_LEGENDA = {
+    "caminho_feliz": "o fluxo principal, sem erro nem caso extremo",
+    "borda": "limite exato de uma regra (prazo, valor, tamanho) - onde bugs de arredondamento e off-by-one se escondem",
+    "alternativo": "fluxo que o sistema deve recusar (permissao, estado invalido, item ja processado)",
+    "erro": "falha de algo externo ao sistema (rede, provedor de pagamento)",
+}
+
+
+def print_legenda_tipos() -> None:
+    corpo = "\n".join(f"[bold]{TIPO_TITULO[t]}[/bold]: {TIPO_LEGENDA[t]}" for t in TIPO_ORDEM)
+    console.print(Panel(corpo, title="Tipos de cenario", border_style="dim"))
+
+
 def print_scenarios(scenario_set: ScenarioSet) -> None:
     por_tipo: dict[str, list] = {tipo: [] for tipo in TIPO_ORDEM}
     for c in scenario_set.cenarios:
@@ -166,6 +179,7 @@ def main():
         print_uncovered(scenario_set)
         return
 
+    print_legenda_tipos()
     print_scenarios(scenario_set)
     print_ambiguities(scenario_set)
     print_uncovered(scenario_set)
@@ -173,7 +187,9 @@ def main():
     if scenario_set.cenarios:
         save_scenarios(args.issue, scenario_set)
         console.print(
-            f"[dim]{len(scenario_set.cenarios)} cenarios gravados em out/scenarios/issue_{args.issue}.json[/dim]"
+            f"[dim]{len(scenario_set.cenarios)} cenarios gravados em out/scenarios/issue_{args.issue}.json - "
+            f"a Demo 2 (testgen.oracle_check) le esse arquivo pra comparar duas formas de gerar teste "
+            f"pra um desses cenarios.[/dim]"
         )
 
 

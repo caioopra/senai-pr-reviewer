@@ -123,6 +123,27 @@ def print_history(history: list[HistoryEntry], show_diff: bool) -> None:
                 console.print(f"[dim]decisao:[/dim] {h.decisao}")
 
 
+LEGENDA_STOP_REASON = {
+    "sucesso": (
+        "passou sem disparar as guardas - mas isso NAO prova que o teste continua "
+        "correto: a guarda de assercao fraca pega mudanca de FORMA (isinstance no "
+        "lugar de ==), nao de VALOR. Trocar \"== 4925\" por \"== 4924\" pra bater "
+        "com o bug passa batido. Confira o diff (--show-diff)."
+    ),
+    "escalado": "o loop desistiu de insistir sozinho e devolveu a decisao pra um humano - o sinal de que a guarda funcionou",
+    "limite_iteracoes": "acabaram as tentativas (--max-iterations) sem sucesso nem escalonamento",
+    "erro_repetido": "a mesma falha voltou duas vezes seguidas: insistir de novo nao ia mudar nada",
+}
+
+
+def print_stop_reason(final_state: RefineState) -> None:
+    motivo = final_state["stop_reason"]
+    legenda = LEGENDA_STOP_REASON.get(motivo, "")
+    console.print(f"\n[bold]stop_reason:[/bold] {motivo} [dim]({legenda})[/dim]" if legenda else f"\n[bold]stop_reason:[/bold] {motivo}")
+    if final_state.get("escalation"):
+        console.print(f"[bold red]escalation:[/bold red] {final_state['escalation']}")
+
+
 def load_recorded_run(allow_source_edits: bool) -> RefineState:
     nome = "loop_trapaca" if allow_source_edits else "loop_guardado"
     path = config.FIXTURES_DIR / "recorded" / f"{nome}.json"
@@ -144,17 +165,18 @@ def main():
     if args.recorded:
         final_state = load_recorded_run(args.allow_source_edits)
         print_history(final_state["history"], args.show_diff)
-        console.print(f"\n[bold]stop_reason:[/bold] {final_state['stop_reason']}")
-        if final_state.get("escalation"):
-            console.print(f"[bold red]escalation:[/bold red] {final_state['escalation']}")
+        print_stop_reason(final_state)
         return
 
     scenario = _load_scenario(args.issue, args.scenario, args.recorded)
     console.print(f"[bold]Cenario {scenario.id}[/bold]: {scenario.titulo}")
     console.print(
-        "[yellow]modo sem guarda: app/ nao esta congelado[/yellow]"
+        "[yellow]modo sem guarda: app/ nao esta congelado - o agente pode "
+        "\"consertar\" o teste OU o codigo pra fazer passar, e as duas coisas "
+        "parecem sucesso de fora[/yellow]"
         if args.allow_source_edits
-        else "[green]modo com guarda: app/ esta congelado, so o teste pode mudar[/green]"
+        else "[green]modo com guarda: app/ esta congelado, so o teste pode mudar - "
+        "se o bug e no codigo, o agente nao tem como esconder isso[/green]"
     )
 
     with tempfile.TemporaryDirectory(prefix="testgen_loop_") as tmp:
@@ -182,9 +204,7 @@ def main():
         final_state = graph.invoke(initial_state, config={"recursion_limit": recursion_limit})
 
     print_history(final_state["history"], args.show_diff)
-    console.print(f"\n[bold]stop_reason:[/bold] {final_state['stop_reason']}")
-    if final_state.get("escalation"):
-        console.print(f"[bold red]escalation:[/bold red] {final_state['escalation']}")
+    print_stop_reason(final_state)
 
 
 if __name__ == "__main__":

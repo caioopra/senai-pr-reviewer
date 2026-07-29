@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from rich.console import Console
+from rich.panel import Panel
 from rich.table import Table
 
 from pr_reviewer import config
@@ -244,6 +245,29 @@ def print_falhou_antes(nome_suite: str, audit: OracleAudit) -> None:
         console.print(f"  - {nome}")
 
 
+LEGENDA_METRICAS = {
+    "falhou_antes (prova a mudanca)": (
+        "por teste: falha no app com bug e passa no corrigido. Um teste que passa "
+        "nos dois nao prova que a mudanca resolveu nada."
+    ),
+    "assercoes fracas": (
+        "quantas assercoes so conferem que \"algo aconteceu\" (truthiness, mock "
+        "chamado) em vez do valor certo - ver testgen/analysis.py"
+    ),
+    "cobertura": "% de app/refunds.py exercitado pela suite (rodando contra o app atual, com bug)",
+    "mutation score": (
+        "% dos mutantes (bugs simulados pelo mutmut) que a suite matou. Baixo "
+        "score = a suite deixaria bugs parecidos passar sem perceber"
+    ),
+    "mutantes sobreviventes": "mutantes que a suite nao matou - a lista concreta por tras do mutation score",
+}
+
+
+def print_legenda_metricas() -> None:
+    corpo = "\n".join(f"[bold]{k}[/bold]: {v}" for k, v in LEGENDA_METRICAS.items())
+    console.print(Panel(corpo, title="O que cada linha da tabela mede", border_style="dim"))
+
+
 def print_comparative_table(audits: dict[str, OracleAudit], coverages: dict[str, float | None]) -> None:
     table = Table(title="Comparativo from-code vs from-criteria")
     table.add_column("metrica")
@@ -293,7 +317,13 @@ def main():
 
     scenario_set = load_scenario_set(args.issue, args.recorded)
     scenario = find_target_scenario(scenario_set, args.scenario)
-    console.print(f"[bold]Cenario {scenario.id}[/bold]: {scenario.titulo}\n")
+    console.print(f"[bold]Cenario {scenario.id}[/bold]: {scenario.titulo}")
+    console.print(
+        "[dim]Gerando duas suites pro mesmo cenario: from-code (le so o codigo, "
+        "sem saber a regra de negocio) e from-criteria (trata o \"then\" do "
+        "cenario como contrato). Depois auditamos as duas contra o app com bug, "
+        "o corrigido, e mutation testing.[/dim]\n"
+    )
 
     suites: dict[str, Path] = {}
     if args.suite in ("from-code", "both"):
@@ -318,6 +348,7 @@ def main():
         console.print()
 
     print_comparative_table(audits, coverages)
+    print_legenda_metricas()
 
 
 if __name__ == "__main__":
