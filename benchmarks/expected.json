@@ -1,0 +1,18 @@
+{
+  "prs": [
+    {"pr_number": 1, "expected_finding_paths": ["app/payments.py"]},
+    {"pr_number": 2, "expected_finding_paths": []},
+    {"pr_number": 3, "expected_finding_paths": ["app/notifications.py"]}
+  ],
+  "tickets": [
+    {"issue": 42, "expected_scenarios": 8, "expected_blocking_ambiguities": 0},
+    {"issue": 43, "expected_scenarios": 0, "expected_blocking_ambiguities": 3}
+  ],
+  "risk_top5": [
+    "app/pricing.py",
+    "app/orders.py",
+    "app/webhooks.py",
+    "app/refunds.py",
+    "app/config.py"
+  ]
+}

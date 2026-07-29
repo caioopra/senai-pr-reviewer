@@ -1,0 +1,75 @@
+{
+  "versao_prompt": "1e5cdaef9f2c",
+  "total": 8,
+  "ok": 8,
+  "casos": [
+    {
+      "nome": "pr_1: achados deterministicos",
+      "ok": true,
+      "esperado": [
+        "app/payments.py"
+      ],
+      "obtido": [
+        "app/payments.py"
+      ]
+    },
+    {
+      "nome": "pr_2: achados deterministicos",
+      "ok": true,
+      "esperado": [],
+      "obtido": []
+    },
+    {
+      "nome": "pr_3: achados deterministicos",
+      "ok": true,
+      "esperado": [
+        "app/notifications.py"
+      ],
+      "obtido": [
+        "app/notifications.py"
+      ]
+    },
+    {
+      "nome": "issue 42: total de cenarios",
+      "ok": true,
+      "esperado": 8,
+      "obtido": 8
+    },
+    {
+      "nome": "issue 42: ambiguidades bloqueantes",
+      "ok": true,
+      "esperado": 0,
+      "obtido": 0
+    },
+    {
+      "nome": "issue 43: total de cenarios",
+      "ok": true,
+      "esperado": 0,
+      "obtido": 0
+    },
+    {
+      "nome": "issue 43: ambiguidades bloqueantes",
+      "ok": true,
+      "esperado": 3,
+      "obtido": 3
+    },
+    {
+      "nome": "mapa de risco: top 5",
+      "ok": true,
+      "esperado": [
+        "app/pricing.py",
+        "app/orders.py",
+        "app/webhooks.py",
+        "app/refunds.py",
+        "app/config.py"
+      ],
+      "obtido": [
+        "app/pricing.py",
+        "app/orders.py",
+        "app/webhooks.py",
+        "app/refunds.py",
+        "app/config.py"
+      ]
+    }
+  ]
+}

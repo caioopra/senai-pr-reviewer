@@ -1,0 +1,6 @@
+[
+  {
+    "filename": "app/pricing.py",
+    "patch": "@@ -1,4 +1,5 @@\n \"\"\"Calculo de preco: subtotal, desconto e imposto do acme/orders-api.\"\"\"\n+# revisao do desconto maximo permitido em campanhas\n \n from decimal import ROUND_HALF_UP, Decimal"
+  }
+]

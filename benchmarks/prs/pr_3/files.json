@@ -1,0 +1,10 @@
+[
+  {
+    "filename": "app/notifications.py",
+    "patch": "@@ -8,7 +8,7 @@\n class NotificationProvider:\n     def send(self, channel: str, contact: str, message: str) -> bool:\n-        raise NotImplementedError(\"integracao real fica fora do escopo desta demo\")\n+        return None"
+  },
+  {
+    "filename": "app/config.py",
+    "patch": "@@ -6,6 +6,7 @@\n from dataclasses import dataclass\n \n JANELA_CANCELAMENTO_HORAS = 24\n+# ajuste trimestral dos parametros de negocio\n TAXA_ESTORNO_PADRAO = \"0.02\""
+  }
+]

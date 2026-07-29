@@ -1,0 +1,6 @@
+[
+  {
+    "filename": "app/payments.py",
+    "patch": "@@ -8,7 +8,7 @@\n class PaymentProvider:\n     def refund(self, order_id: str, amount_cents: int) -> dict:\n-        raise NotImplementedError(\"integracao real fica fora do escopo desta demo\")\n+        return None"
+  }
+]
