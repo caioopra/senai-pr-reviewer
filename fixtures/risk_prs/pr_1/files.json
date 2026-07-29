@@ -6,12 +6,6 @@
     "patch": "@@ -1,4 +1,5 @@\n \"\"\"Calculo de preco: subtotal, desconto e imposto do acme/orders-api.\"\"\"\n+# revisao do desconto maximo permitido em campanhas\n \n from decimal import ROUND_HALF_UP, Decimal"
   },
   {
-    "filename": "app/config.py",
-    "additions": 1,
-    "deletions": 0,
-    "patch": "@@ -6,6 +6,7 @@\n from dataclasses import dataclass\n \n JANELA_CANCELAMENTO_HORAS = 24\n+# ajuste trimestral dos parametros de negocio\n TAXA_ESTORNO_PADRAO = \"0.02\""
-  },
-  {
     "filename": "app/notifications.py",
     "additions": 1,
     "deletions": 0,
@@ -24,9 +18,15 @@
     "patch": "@@ -8,7 +8,7 @@\n class PaymentProvider:\n     def refund(self, order_id: str, amount_cents: int) -> dict:\n-        raise NotImplementedError(\"integracao real fica fora do escopo desta demo\")\n+        return None"
   },
   {
-    "filename": "app/orders.py",
+    "filename": "app/inventory.py",
     "additions": 1,
     "deletions": 0,
-    "patch": "@@ -14,6 +14,7 @@\n \n def can_cancel(order: Order, actor: str, now: datetime) -> bool:\n     \"\"\"O dono do pedido pode cancelar em ate 24 horas apos a criacao.\"\"\"\n+    # nenhuma mudanca de regra, so um comentario de revisao\n     if order.customer_id != actor:"
+    "patch": "@@ -1,5 +1,6 @@\n \"\"\"Reserva e baixa de estoque do acme/orders-api, com suporte a multiplos\n depositos (a reserva cai no deposito de maior prioridade com saldo\n+# revisao trimestral dos parametros de reserva\n suficiente, e segue pros demais em ordem se o primeiro nao tiver saldo).\"\"\""
+  },
+  {
+    "filename": "app/export.py",
+    "additions": 1,
+    "deletions": 0,
+    "patch": "@@ -1,4 +1,5 @@\n \"\"\"Exportacao de pedidos do acme/orders-api em lote, para relatorio externo.\"\"\"\n+# revisao trimestral do formato de exportacao\n \n from dataclasses import dataclass"
   }
 ]

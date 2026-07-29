@@ -56,6 +56,9 @@ def print_table(relatorio: score.ScoreReport, impactos: dict, top: int) -> None:
         f"[dim]{len(relatorio.files)} arquivos analisados, pesos de {relatorio.weights_path} "
         f"(hash {relatorio.weights_hash}), janela {relatorio.window_from} a {relatorio.window_to}[/dim]"
     )
+    for f in relatorio.files[:top]:
+        if f.cold_start and f.note:
+            console.print(f"[yellow]nota:[/yellow] {f.path} - {f.note}")
 
 
 def print_explanations(top_files: list[score.FileScore], impactos: dict) -> None:
