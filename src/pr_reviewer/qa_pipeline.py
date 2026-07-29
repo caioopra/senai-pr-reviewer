@@ -55,6 +55,13 @@ BAND_RANK = {"baixo": 0, "medio": 1, "alto": 2}
 LIMIAR_MUTATION_SCORE = 0.5
 
 
+def anuncia_etapa(nome: str) -> None:
+    """Marca no terminal a entrada em cada etapa do grafo, em tempo real -
+    sem isso, quem esta assistindo so ve silencio ate o comentario final
+    aparecer de uma vez, e nao da pra explicar o roteamento acontecendo."""
+    console.rule(f"[bold cyan]etapa: {nome}[/bold cyan]")
+
+
 class QAState(TypedDict, total=False):
     pr_number: int
     risk_repo: str
@@ -106,13 +113,23 @@ def load_pr_meta(pr_number: int) -> dict:
 
 
 def classificar_risco_node(state: QAState) -> dict:
+    anuncia_etapa("classificar_risco (deterministica, sem LLM)")
     t0 = time.monotonic()
+    console.print(f"[dim]lendo mapa de risco de {state['risk_repo']}...[/dim]")
     report = score.score_repo(Path(state["risk_repo"]), Path(state["weights_path"]))
     escore_por_arquivo = {f.path: f.score for f in report.files}
     band_por_arquivo = {f.path: f.band for f in report.files}
 
     arquivos = [f["filename"] for f in state["pr_meta"]["files"]]
     scores_tocados = {a: escore_por_arquivo.get(a) for a in arquivos}
+    for arquivo in arquivos:
+        escore = escore_por_arquivo.get(arquivo)
+        faixa = band_por_arquivo.get(arquivo)
+        if escore is None:
+            console.print(f"  {arquivo}: fora do mapa de risco (nao rastreado em {state['risk_repo']})")
+        else:
+            console.print(f"  {arquivo}: escore {escore:.3f} ({faixa})")
+
     bandas_tocadas = [band_por_arquivo[a] for a in arquivos if a in band_por_arquivo]
     banda_calculada = max(bandas_tocadas, key=lambda b: BAND_RANK[b]) if bandas_tocadas else "medio"
 
@@ -124,6 +141,7 @@ def classificar_risco_node(state: QAState) -> dict:
         decisao += f" (forcada via --profile, o escore indicaria {banda_calculada})"
     else:
         decisao += f" (pelo escore - pior arquivo tocado entre {len(arquivos)})"
+    console.print(f"[bold]{decisao}[/bold]")
 
     passos = list(state.get("telemetry_steps", []))
     passos.append({"etapa": "classificar_risco", "duracao": time.monotonic() - t0, "decisao": decisao})
@@ -196,17 +214,20 @@ def review_node(state: QAState) -> dict:
     # propaga o erro e derruba o pipeline inteiro. Em producao, o certo e
     # retentativa com espera crescente (exponential backoff) nos limites do
     # provedor, nao so deixar a excecao subir.
-    t0 = time.monotonic()
     depth = PROFUNDIDADE_POR_FAIXA[state["band"]]
+    anuncia_etapa(f"review (profundidade: {depth})")
+    t0 = time.monotonic()
     degradado = list(state.get("degraded", []))
     tokens_entrada = tokens_saida = 0
 
     if depth == "superficial" or state["no_llm"]:
         if state["no_llm"] and depth != "superficial":
             degradado.append(f"review ({depth} -> deterministico, sem chamada de modelo)")
+            console.print(f"[yellow]--no-llm: pulando chamada de modelo, review cai pra checagem estrutural[/yellow]")
         findings = deterministic_review(state["pr_meta"]["files"])
         decisao = f"review deterministico ({depth}): {len(findings)} achado(s)"
     else:
+        console.print("[dim]montando pacote de contexto (diff anotada + convencoes)...[/dim]")
         contexto = build_context({"pr_meta": state["pr_meta"]})
         context_bundle = contexto["context_bundle"]
         system_prompt = REVIEWER_SYSTEM_PROMPT
@@ -216,8 +237,10 @@ def review_node(state: QAState) -> dict:
 
             arquivos_tocados = [f["filename"] for f in state["pr_meta"]["files"]]
             mais_arriscado = max(arquivos_tocados, key=lambda a: state["band_scores"].get(a) or 0)
+            console.print(f"[dim]profundo: chamando risk.impact.classify_impact para {mais_arriscado} (1a chamada de LLM)...[/dim]")
             incidentes = calibrate.load_incidents(config.FIXTURES_DIR / "incidents.json")
             avaliacao = impact_mod.classify_impact(Path(state["risk_repo"]), mais_arriscado, incidentes)
+            console.print(f"  classe de impacto: {avaliacao.classe_de_impacto} - {avaliacao.justificativa}")
             context_bundle += (
                 f"\n\n=== impacto de negocio: {mais_arriscado} ===\n"
                 f"classe: {avaliacao.classe_de_impacto}\njustificativa: {avaliacao.justificativa}\n"
@@ -225,11 +248,16 @@ def review_node(state: QAState) -> dict:
             )
             tokens_entrada += estimate_tokens(context_bundle)
 
+        console.print("[dim]chamando o modelo de review (2a chamada de LLM na banda alta)...[/dim]" if depth == "profundo" else "[dim]chamando o modelo de review...[/dim]")
         result = _get_review_llm().invoke([("system", system_prompt), ("human", context_bundle)])
         findings = result.findings
         tokens_entrada += estimate_tokens(context_bundle)
         tokens_saida += estimate_tokens(result.summary + "".join(f.rationale for f in findings))
         decisao = f"review {depth} via llm: {len(findings)} achado(s)"
+
+    console.print(f"[bold]{decisao}[/bold]")
+    for achado in findings:
+        console.print(escape(f"  [{achado.severity}] {achado.path}:{achado.line_end} - {achado.rationale}"))
 
     passos = list(state.get("telemetry_steps", []))
     passos.append(
@@ -256,6 +284,10 @@ LIMIAR_COBERTURA_BAIXA = 60.0
 
 
 def cobertura_de_aceitacao_node(state: QAState) -> dict:
+    if state["band"] == "medio":
+        anuncia_etapa("cobertura_de_aceitacao (banda media: verificacao de cobertura)")
+    else:
+        anuncia_etapa("cobertura_de_aceitacao (banda alta: verificacao de cenario de aceitacao)")
     t0 = time.monotonic()
     notas: list[str] = []
     escalonamentos = list(state.get("escalations", []))
@@ -268,9 +300,14 @@ def cobertura_de_aceitacao_node(state: QAState) -> dict:
         for arquivo in arquivos_app:
             cobertura = risk_signals.coverage(repo_path, arquivo)
             if cobertura is None:
-                notas.append(f"{arquivo}: sem relatorio de cobertura")
+                nota = f"{arquivo}: sem relatorio de cobertura"
+                notas.append(nota)
             elif cobertura < LIMIAR_COBERTURA_BAIXA:
-                notas.append(f"{arquivo}: cobertura baixa ({cobertura:.0f}%)")
+                nota = f"{arquivo}: cobertura baixa ({cobertura:.0f}%)"
+                notas.append(nota)
+            else:
+                nota = f"{arquivo}: cobertura ok ({cobertura:.0f}%)"
+            console.print(f"  {nota}")
         decisao = f"verificacao de cobertura: {len(notas)} nota(s)"
     else:  # alto
         arquivos_teste_no_pr = {f["filename"] for f in state["pr_meta"]["files"] if f["filename"].startswith("tests_app/")}
@@ -280,10 +317,16 @@ def cobertura_de_aceitacao_node(state: QAState) -> dict:
             if not testes_relacionados:
                 notas.append(f"{arquivo}: nenhum teste em tests_app/ cobre este arquivo")
                 escalonamentos.append(f"{arquivo}: risco alto e nao existe NENHUM teste de aceitacao cobrindo o arquivo")
+                console.print(f"  [red]{arquivo}: sem nenhum teste relacionado - escalando[/red]")
             elif not (testes_relacionados & arquivos_teste_no_pr):
                 notas.append(f"{arquivo}: tem teste(s), mas o PR nao tocou nenhum deles")
                 escalonamentos.append(f"{arquivo}: risco alto e o PR nao tocou nenhum teste de aceitacao relacionado")
+                console.print(f"  [yellow]{arquivo}: tem teste(s) ({', '.join(sorted(testes_relacionados))}), mas o PR nao tocou nenhum - escalando[/yellow]")
+            else:
+                console.print(f"  [green]{arquivo}: PR tocou teste relacionado[/green]")
         decisao = f"verificacao de cenario de aceitacao: {len(notas)} nota(s)"
+
+    console.print(f"[bold]{decisao}[/bold]" + (f", {len(escalonamentos)} escalonamento(s)" if escalonamentos else ""))
 
     passos = list(state.get("telemetry_steps", []))
     passos.append({"etapa": "cobertura_de_aceitacao", "duracao": time.monotonic() - t0, "decisao": decisao})
@@ -297,10 +340,12 @@ def cobertura_de_aceitacao_node(state: QAState) -> dict:
 
 
 def selecionar_testes_node(state: QAState) -> dict:
+    anuncia_etapa("selecionar_testes (reusa a Demo 2 inteira)")
     t0 = time.monotonic()
     _, overrides = select_mod.load_pr_fixture(state["pr_number"])
     pr_files = state["pr_meta"]["files"]
 
+    console.print("[dim]1/5 mapeando arquivos do diff para testes afetados via grafo de dependencia...[/dim]")
     risk_report = score.score_repo(Path(state["risk_repo"]), Path(state["weights_path"]))
     grafo = depgraph.build_reverse_graph(config.PROJECT_ROOT)
     coverage_map = depgraph.load_coverage_map(config.PROJECT_ROOT / "out" / "coverage_map.json")
@@ -308,15 +353,30 @@ def selecionar_testes_node(state: QAState) -> dict:
     detections = select_mod.load_detections()
 
     itens = select_mod.rank_affected_tests(pr_files, risk_report, grafo, coverage_map, durations, detections)
+    total = len(select_mod.all_test_files())
+    console.print(f"  {len(itens)}/{total} arquivos de teste afetados")
+
+    console.print("[dim]2/5 ordenando por risco do arquivo, historico de deteccao e duracao...[/dim]")
+    for item in itens[:5]:
+        console.print(f"  {item.path} - risco {item.risco:.2f} (disparado por {item.gatilho})")
+    if len(itens) > 5:
+        console.print(f"  ... e mais {len(itens) - 5}")
+
     budget = BUDGET_POR_FAIXA[state["band"]]
+    console.print(f"[dim]3/5 cortando pelo orcamento da banda {state['band']} ({budget}s)...[/dim]")
     select_mod.apply_budget(itens, budget, order_only=False)
     selecionados = [i for i in itens if i.incluido]
+    cortados = len(itens) - len(selecionados)
+    console.print(f"  {len(selecionados)}/{len(itens)} cabem no orcamento" + (f" ({cortados} cortado(s))" if cortados else ""))
 
+    console.print(f"[dim]4/5 executando {len(selecionados)} teste(s) selecionado(s)...[/dim]")
     resultados = select_mod.run_tests([i.path for i in selecionados], overrides)
     falharam = []
     for item in selecionados:
         passou, duracao_real = resultados.get(item.path, (True, 0.0))
         durations[item.path] = duracao_real
+        status = "passou" if passou else "falhou"
+        console.print(f"  {item.path}: {status} ({duracao_real:.2f}s)")
         if not passou:
             detections[item.path] = detections.get(item.path, 0) + 1
             falharam.append(item.path)
@@ -324,7 +384,7 @@ def selecionar_testes_node(state: QAState) -> dict:
     select_mod.save_detections(detections)
 
     resumo = {
-        "total_arquivos_teste": len(select_mod.all_test_files()),
+        "total_arquivos_teste": total,
         "afetados": len(itens),
         "selecionados": len(selecionados),
         "budget_segundos": budget,
@@ -332,6 +392,7 @@ def selecionar_testes_node(state: QAState) -> dict:
         "gatilhos": {i.gatilho for i in selecionados},
     }
     decisao = f"{len(selecionados)}/{len(itens)} testes selecionados (orcamento {budget}s), {len(falharam)} falha(s)"
+    console.print(f"[dim]5/5 resultado:[/dim] [bold]{decisao}[/bold]")
 
     passos = list(state.get("telemetry_steps", []))
     passos.append({"etapa": "selecionar_testes", "duracao": time.monotonic() - t0, "decisao": decisao})
@@ -404,12 +465,14 @@ def mutate_file(app_file_rel: str, test_paths: list[str], timeout: int = 90) -> 
 
 
 def auditar_rede_node(state: QAState) -> dict:
+    anuncia_etapa("auditar_rede (so na banda alta: mutation testing)")
     t0 = time.monotonic()
     arquivos_app_no_pr = [f["filename"] for f in state["pr_meta"]["files"] if f["filename"].startswith("app/")]
     escalonamentos = list(state.get("escalations", []))
 
     if not arquivos_app_no_pr:
         decisao = "nenhum arquivo de app/ no diff - mutation testing pulado"
+        console.print(f"[dim]{decisao}[/dim]")
         resumo = None
     else:
         alvo = max(arquivos_app_no_pr, key=lambda a: state["band_scores"].get(a) or 0)
@@ -423,6 +486,10 @@ def auditar_rede_node(state: QAState) -> dict:
         if not testes_do_alvo:
             testes_do_alvo = state["selected_tests"]
 
+        console.print(
+            f"[dim]mutando {alvo} (o arquivo de maior risco no diff) e rodando "
+            f"{len(testes_do_alvo)} teste(s) contra cada mutante (mutmut, isso demora alguns segundos)...[/dim]"
+        )
         mscore, sobreviventes = mutate_file(alvo, testes_do_alvo)
         resumo = {"arquivo": alvo, "mutation_score": mscore, "sobreviventes": sobreviventes, "testes_usados": testes_do_alvo}
 
@@ -435,6 +502,9 @@ def auditar_rede_node(state: QAState) -> dict:
                     f"{alvo}: mutation score {mscore:.0%} abaixo do limiar ({LIMIAR_MUTATION_SCORE:.0%}) - "
                     "a suite selecionada nao prova a mudanca com confianca"
                 )
+        console.print(f"[bold]{decisao}[/bold]")
+        for nome in sobreviventes[:5]:
+            console.print(f"  mutante sobrevivente: {nome}")
 
     passos = list(state.get("telemetry_steps", []))
     passos.append({"etapa": "auditar_rede", "duracao": time.monotonic() - t0, "decisao": decisao})
@@ -508,6 +578,7 @@ def save_published(dados: dict[str, list[str]]) -> None:
 
 
 def publicar_node(state: QAState) -> dict:
+    anuncia_etapa("publicar (UM comentario consolidado, nunca um por etapa)")
     t0 = time.monotonic()
     corpo = render_comment(state)
     fingerprint = hashlib.sha256(f"{state['pr_number']}|{state['band']}|{corpo}".encode()).hexdigest()
@@ -523,6 +594,7 @@ def publicar_node(state: QAState) -> dict:
         save_published(publicados)
         decisao = "publicado (dry-run: nenhuma chamada de rede, so o payload consolidado)"
         publicado, comments_count = True, 1
+    console.print(f"[bold]{decisao}[/bold]")
 
     passos = list(state.get("telemetry_steps", []))
     passos.append({"etapa": "publicar", "duracao": time.monotonic() - t0, "decisao": decisao})
@@ -584,6 +656,8 @@ def main() -> None:
 
     pr_meta = load_pr_meta(args.pr)
     console.print(f"[bold]PR #{args.pr}[/bold]: {pr_meta['pull'].get('title')} ({len(pr_meta['files'])} arquivos)")
+    for f in pr_meta["files"]:
+        console.print(f"  {f['filename']}")
 
     initial_state: QAState = {
         "pr_number": args.pr,
@@ -602,8 +676,9 @@ def main() -> None:
     final_state = graph.invoke(initial_state)
     duracao_total = time.monotonic() - inicio
 
+    console.rule("[bold]resultado final[/bold]")
     console.print(
-        f"\n[bold]faixa: {final_state['band']}[/bold]"
+        f"[bold]faixa: {final_state['band']}[/bold]"
         + (f" (forcada, escore indicaria {final_state['band_calculada']})" if final_state["band_forced"] else " (pelo escore)")
     )
     console.print(f"etapas percorridas: {' -> '.join(p['etapa'] for p in final_state['telemetry_steps'])}")
