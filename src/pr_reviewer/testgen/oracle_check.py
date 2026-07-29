@@ -135,8 +135,11 @@ def mutation_score(suite_path: Path, timeout: int = 120) -> tuple[float | None, 
         if not mutantes:
             return None, []
 
-        sobreviventes = [nome for nome, status in mutantes if status == "survived"]
-        killed = sum(1 for _, status in mutantes if status == "killed")
+        # qualquer status != killed e um mutante que a suite nao pegou (survived,
+        # no tests, timeout, suspicious...): pra quem le o placar, "nao foi morto"
+        # e o que importa, nao o motivo exato
+        sobreviventes = [nome for nome, status in mutantes if status != "killed"]
+        killed = len(mutantes) - len(sobreviventes)
         score = killed / len(mutantes)
         return score, sobreviventes
 
