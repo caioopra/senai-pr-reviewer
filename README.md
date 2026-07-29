@@ -181,3 +181,114 @@ sem o professor narrando ao vivo:
   do teste), ou quando a correcao de uma iteracao pra outra piorou a
   assercao. E o resultado que a guarda deveria produzir com frequencia
   quando ha um bug real por tras da falha.
+
+## Aula 3
+
+Em relacao a Aula 2: nem todo arquivo merece o mesmo esforco de revisao, e
+esta aula calcula ISSO. Ganhamos um mapa de risco por arquivo (churn,
+complexidade, historico de defeito, autores, idade, acoplamento e
+cobertura), uma selecao de teste que usa esse risco pra decidir o que rodar
+dentro de um orcamento, e um pipeline unico (`qa_pipeline.py`) que junta as
+tres aulas com roteamento por faixa de risco. O tema transversal e
+**escalabilidade**: onde havia escolha entre a solucao simples e a que
+escala de verdade, ficamos com a simples e deixamos um comentario `# ESCALA:`
+explicando o que mudaria com volume.
+
+**Esta aula vive na branch `aula3`** (saiu da `aula2`, nao da `main`). Nao
+faca merge dela - a demo troca de branch ao vivo pra mostrar a evolucao do
+projeto ao longo da semana, e codigo vazando entre branches quebra as demos
+anteriores.
+
+### `tests/` vs `tests_app/`
+
+`tests/` testa o AGENTE (`pr_reviewer` - risk, qa_pipeline, testgen, review).
+`tests_app/` testa o SISTEMA SOB TESTE (`app/`, o `acme/orders-api`) - sao
+~130 testes reais e rapidos sobre pricing, inventory, notifications, export
+etc, que existem pra dar volume real a selecao de teste da Demo 2. Um bug
+no agente e um teste em `tests/`; um bug no `acme/orders-api` e um teste em
+`tests_app/`.
+
+### Historico sintetico
+
+```bash
+uv run python scripts/seed_history.py
+```
+
+Gera `fixtures/history_repo/` do zero: um repositorio git com ~300 commits,
+~18 meses, 7 autores, com padroes de risco plantados de proposito (ponto
+quente, arquivo grande e inofensivo, arquivo sensivel a troca de peso,
+arquivo novo sem historico, arquivo de configuracao com muito churn e zero
+complexidade). E **deterministico** (semente fixa) - rodar duas vezes
+produz o mesmo repositorio, commit a commit, e portanto o mesmo ranking de
+risco. O repositorio gerado fica fora do versionamento (e sempre
+reconstruido pelo script, nunca editado a mao).
+
+### As tres demos
+
+```bash
+# Demo 1: mapa de risco por arquivo
+uv run python -m pr_reviewer.risk.map --top 15
+uv run python -m pr_reviewer.risk.map --top 15 --weights weights_churn.toml
+
+# Demo 2: seleciona e ordena teste por risco e orcamento
+uv run python -m pr_reviewer.risk.select --pr 1 --budget 60
+uv run python -m pr_reviewer.risk.select --pr 1 --budget 10 --explain
+
+# Demo 3: pipeline de qa completo, roteado por faixa de risco
+uv run python -m pr_reviewer.qa_pipeline --pr 1 --profile auto
+uv run python -m pr_reviewer.qa_pipeline --pr 1 --profile alto --no-llm
+```
+
+A Demo 1 precisa que `fixtures/history_repo/` exista (rode o seed antes). A
+Demo 2 usa a fixture propria em `fixtures/risk_prs/pr_1` (os PRs da Aula 1
+mudam um app fictício sem relacao com o `acme/orders-api` desta aula). A
+Demo 3 reusa essa mesma fixture, com `pull.json`/`issue.json` no formato do
+`FixtureClient` da Aula 1, pra reaproveitar `pr_reviewer.context.build_context`
+sem duplicar a montagem do pacote de contexto.
+
+Flags uteis: `--no-llm` em qualquer uma das tres pula o que depende de
+modelo e mostra claramente o que foi degradado; `--calibrate` no `risk.map`
+confere o ranking contra `fixtures/incidents.json`; `--full` no
+`risk.select` roda a suite inteira e mostra a deteccao perdida; `--explain`
+mostra o motivo de cada teste ter entrado ou ficado de fora.
+
+### Rodando o mapa de risco no seu proprio repositorio
+
+```bash
+uv run python -m pr_reviewer.risk.map --repo /caminho/para/seu/repo --top 15
+```
+
+Funciona com qualquer repositorio git (inclusive este projeto: `--repo .`).
+Repositorio com historico curto demais (menos de 2 commits) devolve uma
+mensagem util, nao um stack trace.
+
+### Auxiliares
+
+```bash
+# conjunto de referencia (slide 29): compara resultado conhecido com o atual
+uv run python -m pr_reviewer.bench
+
+# gera out/coverage_map.json, usado por risk.select pra refinar o grafo estatico
+uv run python -m pr_reviewer.risk.depgraph --build-coverage-map
+
+# opcional (Exercicio 3): confere selecao contra commits historicos deste repo
+uv run python -m pr_reviewer.risk.replay --commits 30
+```
+
+### O que foi implementado de verdade vs. so comentado como ESCALA
+
+Implementado: cache de escore por commit (`risk/score.py`), reaproveitamento
+desse cache dentro da mesma execucao do pipeline (o "calculo incremental"
+possivel sem persistir os pools de percentil), orcamento em segundos na
+selecao com corte visivel, degradacao completa sem modelo (`--no-llm`), e
+idempotencia de publicacao (rodar o mesmo PR duas vezes nao duplica).
+
+So comentado (busque `# ESCALA:` no codigo pra achar todos): fila e
+concorrencia (cancelar a execucao anterior do mesmo PR em vez de enfileirar
+as duas), estado compartilhado em vez de arquivo local na deduplicacao de
+publicacao, limite por repositorio pra um PR gigante nao consumir a cota do
+time, e retentativa com espera crescente nos limites do provedor de LLM.
+
+```bash
+grep -rn "# ESCALA:" src/ scripts/
+```
