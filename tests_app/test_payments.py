@@ -1,5 +1,7 @@
 """Testes rapidos de app/payments.py (contrato do provedor de pagamento)."""
 
+import time
+
 import pytest
 
 from app.payments import PaymentProvider, PaymentProviderError
@@ -57,3 +59,12 @@ def test_fake_provider_multiplas_chamadas_acumulam():
     provider.refund("ORD-1", 100)
     provider.refund("ORD-2", 200)
     assert len(provider.chamadas) == 2
+
+
+# lentos de proposito (simulam latencia do provedor externo), para a Demo 2
+# ter o que cortar num orcamento apertado
+@pytest.mark.parametrize("_i", range(2))
+def test_fake_provider_com_latencia_simulada(_i):
+    time.sleep(0.3)
+    provider = FakeProvider()
+    assert provider.refund("ORD-1", 100)["status"] == "ok"

@@ -1,5 +1,9 @@
 """Testes rapidos de app/config.py (constantes e feature flags)."""
 
+import time
+
+import pytest
+
 from app.config import (
     CANAIS_NOTIFICACAO,
     CANAL_PADRAO,
@@ -30,3 +34,11 @@ def test_feature_flags_valores_padrao():
 def test_feature_flags_e_customizavel():
     flags = FeatureFlags(notificar_por_sms=True)
     assert flags.notificar_por_sms is True
+
+
+# lentos de proposito (simulam leitura de config remota), para a Demo 2 ter
+# o que cortar num orcamento apertado
+@pytest.mark.parametrize("_i", range(2))
+def test_feature_flags_com_latencia_simulada(_i):
+    time.sleep(0.3)
+    assert isinstance(FeatureFlags(), FeatureFlags)

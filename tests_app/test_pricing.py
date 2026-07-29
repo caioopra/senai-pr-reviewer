@@ -1,5 +1,6 @@
 """Testes rapidos de app/pricing.py (desconto, imposto, total, cupom)."""
 
+import time
 from decimal import Decimal
 
 import pytest
@@ -57,3 +58,11 @@ def test_apply_coupon_codigo_inexistente_nao_altera():
 
 def test_apply_coupon_codigo_vazio():
     assert apply_coupon(10_000, "", {"PROMO10": 10.0}) == 10_000
+
+
+# lentos de proposito (simulam validacao de campanha de desconto contra um
+# catalogo externo), para a Demo 2 ter o que cortar num orcamento apertado
+@pytest.mark.parametrize("percent", [5, 15, 25])
+def test_calculate_discount_com_latencia_simulada(percent):
+    time.sleep(0.3)
+    assert calculate_discount(10_000, percent) >= 0

@@ -4,6 +4,7 @@ Evita de proposito os valores que cruzam o bug de arredondamento plantado:
 quem prova esse bug e tests/test_boundary.py, na suite do agente (ver
 README, secao 'os bugs plantados')."""
 
+import time
 from datetime import timedelta
 
 import pytest
@@ -75,3 +76,13 @@ def test_refund_order_provider_recebe_order_id_correto(make_order, now):
     provider = FakeProvider()
     refund_order(order, "cust-1", now + timedelta(hours=1), provider)
     assert provider.chamadas[0][0] == "ORD-XYZ"
+
+
+# lentos de proposito (simulam latencia do provedor de pagamento), para a
+# Demo 2 ter o que cortar num orcamento apertado
+@pytest.mark.parametrize("_i", range(2))
+def test_refund_order_com_latencia_simulada(make_order, now, _i):
+    time.sleep(0.3)
+    order = make_order()
+    provider = FakeProvider()
+    assert refund_order(order, "cust-1", now + timedelta(hours=1), provider).status == "reembolsado"
