@@ -1,0 +1,11 @@
+# Pesos dominados por complexidade e cobertura - bonus para a troca ao vivo:
+# o arquivo C (churn baixo, complexidade altissima, cobertura baixa) afunda
+# em weights_churn.toml e sobe aqui, o oposto do que acontece com o padrao.
+
+churn = 0.05
+complexidade = 0.35
+historico_defeito = 0.10
+autores = 0.05
+idade_recencia = 0.05
+acoplamento = 0.10
+cobertura = 0.30

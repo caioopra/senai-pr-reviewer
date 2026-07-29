@@ -1,0 +1,11 @@
+# Pesos dominados por churn - so para a troca ao vivo na Demo 1 (ver README,
+# secao Aula 3). NAO e uma recomendacao de uso real: superestima de proposito
+# uma unica dimensao pra deixar o efeito obvio na tela.
+
+churn = 0.70
+complexidade = 0.05
+historico_defeito = 0.10
+autores = 0.05
+idade_recencia = 0.02
+acoplamento = 0.05
+cobertura = 0.03

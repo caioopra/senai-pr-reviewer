@@ -1,0 +1,32 @@
+# Pesos padrao do mapa de risco. Cada peso multiplica o percentil (0-1) do
+# sinal correspondente entre os arquivos analisados; a soma nao precisa dar
+# exatamente 1 (risk/score.py normaliza pela soma dos pesos usados), mas
+# aqui da 1.00 pra facilitar leitura direta.
+
+# commits e linhas alteradas na janela (--since): quanto mais mexido
+# recentemente, maior a chance de introduzir uma regressao
+churn = 0.25
+
+# ciclomatica e tamanho do arquivo: codigo complexo esconde bug com mais
+# facilidade e e mais dificil de revisar
+complexidade = 0.15
+
+# commits de correcao de bug no historico inteiro: o sinal mais direto de
+# que o arquivo ja causou problema de verdade antes
+historico_defeito = 0.25
+
+# quantos autores distintos ja mexeram no arquivo: muita gente diferente
+# mexendo e sinal classico de baixo ownership (ninguem e dono de verdade)
+autores = 0.15
+
+# arquivo muito novo (idade) ou tocado muito recentemente (recencia) ainda
+# esta "quente" - mais provavel de esconder problema recem-introduzido
+idade_recencia = 0.05
+
+# com quantos arquivos costuma mudar junto no mesmo commit: mudanca acoplada
+# e mais dificil de revisar isolada e tem raio de alcance maior
+acoplamento = 0.10
+
+# cobertura de teste, quando existir um relatorio: baixa cobertura e risco
+# na cara - ausencia de dado nao penaliza nem premia, fica neutra
+cobertura = 0.05
