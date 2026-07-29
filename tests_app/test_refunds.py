@@ -82,7 +82,7 @@ def test_refund_order_provider_recebe_order_id_correto(make_order, now):
 # Demo 2 ter o que cortar num orcamento apertado
 @pytest.mark.parametrize("_i", range(2))
 def test_refund_order_com_latencia_simulada(make_order, now, _i):
-    time.sleep(0.3)
+    time.sleep(0.5)
     order = make_order()
     provider = FakeProvider()
     assert refund_order(order, "cust-1", now + timedelta(hours=1), provider).status == "reembolsado"

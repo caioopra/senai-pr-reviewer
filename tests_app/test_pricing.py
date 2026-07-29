@@ -64,5 +64,5 @@ def test_apply_coupon_codigo_vazio():
 # catalogo externo), para a Demo 2 ter o que cortar num orcamento apertado
 @pytest.mark.parametrize("percent", [5, 15, 25])
 def test_calculate_discount_com_latencia_simulada(percent):
-    time.sleep(0.3)
+    time.sleep(0.5)
     assert calculate_discount(10_000, percent) >= 0

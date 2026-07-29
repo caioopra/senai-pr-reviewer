@@ -138,13 +138,13 @@ def test_ordered_warehouses_respeita_prioridade(now, prioridades):
 # para a Demo 2 ter o que cortar num orcamento apertado
 @pytest.mark.parametrize("tentativa", range(3))
 def test_reserve_stock_repetido_e_estavel(warehouses, now, tentativa):
-    time.sleep(0.15)
+    time.sleep(0.25)
     reserva = reserve_stock("ORD-1", "sku-2", 1, warehouses, now)
     assert reserva.status == "reservado"
 
 
 def test_multiplas_reservas_consomem_estoque_progressivamente(warehouses, now):
-    time.sleep(0.2)
+    time.sleep(0.3)
     for _ in range(3):
         reserve_stock("ORD-1", "sku-1", 2, warehouses, now)
     assert warehouses[0].stock["sku-1"] == 4

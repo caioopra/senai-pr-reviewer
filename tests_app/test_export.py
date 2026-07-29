@@ -73,7 +73,7 @@ def test_export_orders_cliente_inexistente_lanca_erro(orders):
 # lento de proposito (simula exportacao de um lote grande, N+1 de verdade),
 # para a Demo 2 ter o que cortar num orcamento apertado
 def test_export_orders_lote_grande():
-    time.sleep(0.25)
+    time.sleep(0.6)
     now = datetime(2026, 1, 15, 12, 0, 0)
     orders = [Order(id=f"ORD-{i}", customer_id="c1", created_at=now, amount_cents=100) for i in range(50)]
     repo = OrderRepository(orders=orders, customers={"c1": {"nome": "Ana"}})

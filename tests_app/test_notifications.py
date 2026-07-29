@@ -141,7 +141,7 @@ def test_contact_for_cada_canal_valido(canal):
 # para a Demo 2 ter o que cortar num orcamento apertado
 @pytest.mark.parametrize("tentativa", range(4))
 def test_notify_customer_com_latencia_simulada(now, tentativa):
-    time.sleep(0.2)
+    time.sleep(0.4)
     cliente = Customer(id="c1", email="a@x.com")
     provider = FakeProvider({"email": True})
     resultado = notify_customer(cliente, "pedido_criado", provider, now, order_id="ORD-1")

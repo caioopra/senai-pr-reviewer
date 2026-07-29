@@ -65,6 +65,6 @@ def test_fake_provider_multiplas_chamadas_acumulam():
 # ter o que cortar num orcamento apertado
 @pytest.mark.parametrize("_i", range(2))
 def test_fake_provider_com_latencia_simulada(_i):
-    time.sleep(0.3)
+    time.sleep(0.5)
     provider = FakeProvider()
     assert provider.refund("ORD-1", 100)["status"] == "ok"
