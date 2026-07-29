@@ -88,6 +88,7 @@ def main() -> None:
         console.print(f"[red]{repo} nao parece um repositorio git (falta .git/).[/red]")
         raise SystemExit(1)
 
+    console.print(f"[dim]lendo historico de {repo} (janela: {args.since})...[/dim]")
     try:
         relatorio = score.score_repo(repo, Path(args.weights), args.since)
     except ValueError as exc:
@@ -96,6 +97,11 @@ def main() -> None:
     except subprocess.CalledProcessError as exc:
         console.print(f"[red]falha ao ler o historico de {repo}: {exc.stderr or exc}[/red]")
         raise SystemExit(1)
+    console.print(
+        f"[dim]{len(relatorio.files)} arquivos: churn, complexidade, historico de defeito, autores, "
+        f"idade/recencia, acoplamento e cobertura extraidos e normalizados por percentil, combinados "
+        f"pelos pesos de {args.weights}[/dim]"
+    )
 
     if args.json:
         print(relatorio.model_dump_json(indent=2))
@@ -108,8 +114,12 @@ def main() -> None:
         from pr_reviewer.risk import impact
 
         config.require_gemini_key()
-        for f in relatorio.files[:MAX_CLASSIFICADOS_POR_LLM]:
+        alvos = relatorio.files[:MAX_CLASSIFICADOS_POR_LLM]
+        console.print(f"[dim]classificando impacto de negocio (LLM) para os {len(alvos)} primeiros...[/dim]")
+        for i, f in enumerate(alvos, 1):
+            console.print(f"  {i}/{len(alvos)} {f.path}...")
             impactos[f.path] = impact.classify_impact(repo, f.path, incidentes)
+            console.print(f"      -> {impactos[f.path].classe_de_impacto}")
 
     print_table(relatorio, impactos, args.top)
 
