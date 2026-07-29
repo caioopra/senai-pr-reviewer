@@ -1,0 +1,27 @@
+[
+  {
+    "data": "2025-03-11",
+    "descricao": "Cliente reclamou de desconto aplicado em dobro em promocao de fim de semana",
+    "arquivos": ["app/pricing.py"]
+  },
+  {
+    "data": "2025-06-24",
+    "descricao": "Cupom expirado ainda foi aceito no checkout, gerando desconto indevido",
+    "arquivos": ["app/pricing.py"]
+  },
+  {
+    "data": "2025-08-02",
+    "descricao": "Cliente nao recebeu nenhum aviso de estoque indisponivel por 6 horas",
+    "arquivos": ["app/notifications.py"]
+  },
+  {
+    "data": "2025-10-19",
+    "descricao": "Canal de notificacao preferido foi ignorado silenciosamente para parte da base",
+    "arquivos": ["app/notifications.py"]
+  },
+  {
+    "data": "2025-11-30",
+    "descricao": "Estorno nao apareceu na fatura do cliente por falha na integracao com o provedor",
+    "arquivos": ["app/payments.py"]
+  }
+]

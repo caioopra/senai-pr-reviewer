@@ -18,3 +18,7 @@ out/
 mutants/
 mutmut-cicd-stats.json
 .mutmut-cache
+
+# Artefatos gerados da Aula 3: historico sintetico (repo git aninhado,
+# 100% reconstruido por scripts/seed_history.py - nunca comitado)
+fixtures/history_repo/
