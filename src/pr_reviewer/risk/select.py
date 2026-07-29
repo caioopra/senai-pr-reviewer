@@ -225,7 +225,10 @@ def main() -> None:
 
     pr_files, overrides = load_pr_fixture(args.pr)
     console.print(f"[bold]PR #{args.pr}[/bold]: {len(pr_files)} arquivo(s) alterado(s)")
+    for f in pr_files:
+        console.print(f"  {f['filename']}")
 
+    console.rule("1/5 le o mapa de risco (mesmo escore da Demo 1)")
     risk_report = score.score_repo(Path(args.repo), Path(args.weights))
     reverse_graph = depgraph.build_reverse_graph(config.PROJECT_ROOT)
     coverage_map = depgraph.load_coverage_map(config.PROJECT_ROOT / "out" / "coverage_map.json")
@@ -237,7 +240,17 @@ def main() -> None:
     if not durations:
         console.print("[yellow]sem out/test_durations.json ainda - usando estimativa padrao pra todo teste[/yellow]")
 
+    console.rule("2/5 mapeia arquivos alterados para testes afetados (grafo de dependencia)")
     itens = rank_affected_tests(pr_files, risk_report, reverse_graph, coverage_map, durations, detections)
+    console.print(f"{len(itens)}/{len(todos_os_testes)} arquivos de teste afetados")
+
+    console.rule("3/5 ordena por risco, historico de deteccao e duracao")
+    for item in sorted(itens, key=lambda i: -i.risco)[:5]:
+        console.print(f"  {item.path} - risco {item.risco:.2f} (disparado por {item.gatilho})")
+    if len(itens) > 5:
+        console.print(f"  ... e mais {len(itens) - 5}")
+
+    console.rule(f"4/5 corta pelo orcamento de {args.budget:.0f}s")
     apply_budget(itens, args.budget, args.order_only)
 
     afetados_paths = {i.path for i in itens}
@@ -245,7 +258,10 @@ def main() -> None:
     afetados_funcoes = sum(count_test_functions(config.PROJECT_ROOT / i.path) for i in itens)
     selecionados = [i for i in itens if i.incluido]
     selecionados_funcoes = sum(count_test_functions(config.PROJECT_ROOT / i.path) for i in selecionados)
+    cortados = len(itens) - len(selecionados)
+    console.print(f"{len(selecionados)}/{len(itens)} cabem no orcamento" + (f" ({cortados} cortado(s))" if cortados else " (nada cortado)"))
 
+    console.rule(f"5/5 executa {len(selecionados)} teste(s) selecionado(s)")
     tempo_estimado = sum(i.duracao_estimada for i in selecionados)
     resultados = run_tests([i.path for i in selecionados], overrides)
     tempo_real = 0.0
@@ -254,12 +270,14 @@ def main() -> None:
         item.passou, item.duracao_real = passou, duracao
         durations[item.path] = duracao
         tempo_real += duracao
+        console.print(f"  {item.path}: {'passou' if passou else 'falhou'} ({duracao:.2f}s)")
         if not passou:
             detections[item.path] = detections.get(item.path, 0) + 1
 
     save_durations(durations)
     save_detections(detections)
 
+    console.rule("resultado final")
     console.print(
         f"total de testes: {total_testes} | afetados: {afetados_funcoes} | "
         f"selecionados: {selecionados_funcoes} | tempo estimado: {tempo_estimado:.2f}s | "
