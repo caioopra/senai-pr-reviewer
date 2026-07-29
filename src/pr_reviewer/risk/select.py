@@ -45,6 +45,11 @@ def load_pr_fixture(pr_number: int) -> tuple[list[dict], dict[str, str]]:
     if not base.exists():
         raise SystemExit(f"{base} nao existe - nao ha fixture pra este numero de PR")
     arquivos = json.loads((base / "files.json").read_text())
+    # ESCALA: nao ha limite de arquivos por PR aqui. Um PR gigante (centenas
+    # de arquivos) rodaria a suite selecionada inteira sem restricao - em
+    # producao, um limite por repositorio (ex: no maximo N arquivos/testes
+    # analisados por PR) evita que um PR fora do padrao consuma sozinho a
+    # cota de CI do time inteiro.
 
     overrides: dict[str, str] = {}
     after_dir = base / "after"

@@ -2,11 +2,22 @@
 normaliza cada sinal por percentil (nao por valor bruto - insensivel a um
 outlier extremo) e soma pelos pesos de weights.toml.
 
-# ESCALA: score_repo cacheia por (repo, commit HEAD, hash dos pesos, janela)
-# num arquivo json local. Num time com varios repositorios grandes, isso
-# viraria uma tabela compartilhada (banco/key-value) pra varios workers
-# reaproveitarem o mesmo calculo, em vez de cada maquina cachear so a si
-# mesma.
+O "calculo incremental" desta aula (secao 6) e o cache por commit: risk.select
+e qa_pipeline chamam score_repo() varias vezes no mesmo commit (uma vez pra
+classificar risco, outra pra selecionar teste) e so a primeira chamada
+recalcula - as demais leem o relatorio inteiro do cache, sem tocar o
+historico de novo. Nao existe uma versao "so os arquivos do diff" honesta
+aqui: percentil precisa da distribuicao de TODOS os arquivos pra fazer
+sentido, entao recalcular so o arquivo tocado exigiria persistir tambem as
+distribuicoes (pools) de cada sinal, nao so o resultado por arquivo.
+
+# ESCALA: pra isso valer a pena de verdade (repositorio grande, muitos PRs
+# por dia), o proximo passo seria persistir os pools de percentil junto do
+# cache e recalcular so o rank dos arquivos tocados contra o pool existente
+# - hoje o cache e local (arquivo json); num time com varios repositorios
+# grandes isso viraria uma tabela compartilhada (banco/key-value) pra varios
+# workers reaproveitarem o mesmo calculo, em vez de cada maquina cachear so
+# a si mesma.
 """
 
 import hashlib

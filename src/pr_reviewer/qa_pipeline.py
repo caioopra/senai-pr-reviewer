@@ -9,6 +9,17 @@ e auditar_rede; medio pula so auditar_rede; alto roda as seis):
 
     classificar_risco -> review -> cobertura_de_aceitacao ->
     selecionar_testes -> auditar_rede -> publicar
+
+# ESCALA: cada execucao roda do inicio ao fim, sincrona, num processo so. Com
+# volume real (varios PRs por minuto), o certo nao e enfileirar execucoes do
+# MESMO PR (a segunda invalida o resultado da primeira antes dela terminar,
+# ja que o commit mudou) - e cancelar a execucao anterior daquele PR
+# especifico e comecar a nova, mantendo so a mais recente por PR na fila.
+
+# ESCALA: a deduplicacao de publicacao (out/qa_published.json) e um arquivo
+# local por maquina. Com mais de um worker processando PRs, isso precisa
+# virar estado compartilhado (banco/cache distribuido) - dois workers no
+# mesmo PR ao mesmo tempo com arquivo local podem publicar duas vezes.
 """
 
 import argparse
@@ -180,6 +191,11 @@ def _get_review_llm():
 
 
 def review_node(state: QAState) -> dict:
+    # ESCALA: uma chamada de LLM que estoura o limite do provedor (429, como
+    # vimos ao validar isto contra o free tier do gemini-2.5-flash-lite) hoje
+    # propaga o erro e derruba o pipeline inteiro. Em producao, o certo e
+    # retentativa com espera crescente (exponential backoff) nos limites do
+    # provedor, nao so deixar a excecao subir.
     t0 = time.monotonic()
     depth = PROFUNDIDADE_POR_FAIXA[state["band"]]
     degradado = list(state.get("degraded", []))
