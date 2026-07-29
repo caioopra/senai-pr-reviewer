@@ -31,6 +31,10 @@ dev = [
 # permite "import app" nos testes do projeto (app/ nao e um pacote instalado,
 # so um diretorio na raiz do repo)
 pythonpath = ["."]
+# mutants/ (copia de tests/ feita pelo mutmut) colide de nome de modulo com
+# tests/ de verdade; out/ tem test_*.py gerados pelas demos do testgen que so
+# fazem sentido rodando isolados via testgen/runner.py, nao pela suite geral
+norecursedirs = ["mutants", "out", ".venv"]
 
 [tool.mutmut]
 source_paths = ["app"]
