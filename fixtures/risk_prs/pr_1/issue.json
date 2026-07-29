@@ -1,0 +1,14 @@
+{
+  "number": 101,
+  "title": "Revisao trimestral de parametros de negocio e stub de pagamento",
+  "body": "Revisar comentarios de contexto em pricing/config/orders e simplificar o stub do provedor de pagamento antes da integracao real do proximo trimestre.",
+  "state": "open",
+  "user": {
+    "login": "pm-acme",
+    "id": 4001
+  },
+  "html_url": "https://github.com/acme/orders-api/issues/101",
+  "labels": [
+    {"name": "chore"}
+  ]
+}
