@@ -238,10 +238,9 @@ def main():
     state: ReviewState = {"pr_meta": {"pull": pull, "files": files, "issue": issue}}
     result = build_context(state, real_tokens=args.real_tokens)
 
+    print(result["context_bundle"])
     if args.show_budget:
         print_budget_table(result["budget"], args.real_tokens)
-    else:
-        print(result["context_bundle"])
 
 
 if __name__ == "__main__":
