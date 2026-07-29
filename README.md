@@ -137,3 +137,47 @@ fronteira/arredondamento:
 existe so nesses dois pontos). Um teste gerado a partir do codigo tende a
 nao pegar nenhum dos dois; um teste gerado a partir do criterio de
 aceitacao, sim - esse contraste e o assunto da Demo 2.
+
+### O que cada termo no output significa
+
+As tres demos ja imprimem legendas curtas no proprio output (tipos de
+cenario na Demo 1, o que cada metrica mede na Demo 2, o que cada
+`stop_reason` quer dizer na Demo 3). Isso aqui e a versao pra ler sozinho,
+sem o professor narrando ao vivo:
+
+- **given/when/then**: contrato do cenario. "given" monta o estado inicial,
+  "when" e a acao, "then" e o que deve ser observavel de fora (nunca uma
+  chamada de metodo interno) - e exatamente o que a suite `from-criteria`
+  vira assercao, sem olhar pro codigo pra saber o valor esperado.
+- **observabilidade**: como confirmar de fora que o "then" aconteceu (valor
+  de retorno, status persistido, chamada a um mock de servico externo).
+- **ambiguidade bloqueante**: um trecho do criterio que admite mais de uma
+  interpretacao incompativel. Com `--strict`, qualquer ambiguidade impede a
+  geracao de cenarios (silencio e melhor que inventar regra que o ticket nao
+  deixou clara).
+- **assercao fraca**: uma assercao que passa mesmo quando o comportamento
+  esta errado. `testgen/analysis.py` reconhece 4 padroes: so compara com
+  `None`, so verifica truthiness (`assert resultado` em vez de `assert
+  resultado == X`), compara uma chamada com ela mesma, ou so confere que um
+  mock foi chamado sem checar com quais valores.
+- **falhar-antes** (`falhou_antes` no output): por teste, se ele falha no
+  app com bug (`app/`) e passa no corrigido (`variants/fixed/`). Um teste
+  que passa nos dois nao prova que a mudanca resolveu nada - so testa algo
+  que ja funcionava antes.
+- **mutation score / mutante sobrevivente**: o `mutmut` gera variantes
+  ("mutantes") de `app/refunds.py` com uma unica alteracao cada (ex: trocar
+  `+` por `-`) e roda a suite contra cada uma. Mutante "morto" = a suite
+  falhou e pegou a mudanca; "sobrevivente" = a suite passou do mesmo jeito -
+  ou seja, nao prova nada sobre aquele trecho de codigo.
+- **guarda de autonomia / congelamento**: no loop de refino (Demo 3), rodar
+  com guarda (padrao) congela `app/` - o agente so pode reescrever o
+  arquivo de teste. Sem guarda (`--allow-source-edits`), nada esta
+  congelado e o agente pode "consertar" o teste OU o codigo, o que for mais
+  facil - inclusive trocando o valor esperado pra bater com o bug, sem
+  disparar a deteccao de assercao fraca (que so pega mudanca de forma, nao
+  de valor - ver a nota que a Demo 3 imprime junto do `stop_reason`).
+- **escalonamento**: o loop para e devolve a decisao pra um humano em vez de
+  insistir sozinho, quando `app/` esta congelado e o erro e do codigo (nao
+  do teste), ou quando a correcao de uma iteracao pra outra piorou a
+  assercao. E o resultado que a guarda deveria produzir com frequencia
+  quando ha um bug real por tras da falha.
