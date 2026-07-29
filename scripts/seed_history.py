@@ -104,7 +104,7 @@ FILE_PLANS = [
     FilePlan(
         path="app/notifications.py",
         role="C",
-        num_commits=9,
+        num_commits=4,
         author_idx=[2, 4],
         fix_ratio=0.0,
         window=(0, TOTAL_DIAS),
@@ -150,22 +150,200 @@ FILE_PLANS = [
     FilePlan(
         path="app/payments.py",
         role=None,
-        num_commits=9,
+        num_commits=2,
         author_idx=[3],
-        fix_ratio=0.1,
+        fix_ratio=0.0,
         window=(0, TOTAL_DIAS),
         topics=["contrato do provedor de pagamento", "erro de comunicacao"],
     ),
+    # modulos extras, sinteticos (nao existem no app/ real do projeto):
+    # so pra dar volume ao ranking, com risco mediano - sem eles, "top 10"
+    # da calibracao viraria "todos os arquivos", e o payments.py (o
+    # incidente que deveria FICAR de fora do top 10) nunca teria como sair
+    FilePlan(
+        path="app/webhooks.py",
+        role=None,
+        num_commits=14,
+        author_idx=[1, 4, 5],
+        fix_ratio=0.2,
+        window=(0, TOTAL_DIAS),
+        topics=["verificacao de assinatura", "despacho por tipo de evento", "handler de webhook"],
+    ),
+    FilePlan(
+        path="app/validators.py",
+        role=None,
+        num_commits=10,
+        author_idx=[2, 3],
+        fix_ratio=0.15,
+        window=(0, TOTAL_DIAS),
+        topics=["validacao de email", "validacao de cpf", "payload de pedido"],
+    ),
+    FilePlan(
+        path="app/serializers.py",
+        role=None,
+        num_commits=8,
+        author_idx=[0, 6],
+        fix_ratio=0.1,
+        window=(0, TOTAL_DIAS),
+        topics=["serializacao de pedido", "serializacao de cliente"],
+    ),
+    FilePlan(
+        path="app/audit.py",
+        role=None,
+        num_commits=11,
+        author_idx=[4, 2],
+        fix_ratio=0.15,
+        window=(0, TOTAL_DIAS),
+        topics=["trilha de auditoria", "consulta de eventos"],
+    ),
+    FilePlan(
+        path="app/logging_setup.py",
+        role=None,
+        num_commits=6,
+        author_idx=[5],
+        fix_ratio=0.0,
+        window=(0, TOTAL_DIAS),
+        topics=["configuracao de logging"],
+    ),
 ]
+
+# conteudo desses modulos extras - sinteticos, nao existem no app/ real
+SYNTHETIC_MODULES = {
+    "app/serializers.py": '''"""Serializacao de entidades do acme/orders-api para resposta de API."""
+
+from app.orders import Order
+
+
+def serialize_order(order: Order) -> dict:
+    return {
+        "id": order.id,
+        "customer_id": order.customer_id,
+        "amount_cents": order.amount_cents,
+        "status": order.status,
+    }
+
+
+def serialize_customer(customer: dict) -> dict:
+    return {"id": customer.get("id"), "nome": customer.get("nome", "desconhecido")}
+''',
+    "app/validators.py": '''"""Validacoes de entrada do acme/orders-api."""
+
+import re
+
+EMAIL_RE = re.compile(r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+CPF_RE = re.compile(r"^\\d{11}$")
+
+
+def validate_email(email: str) -> bool:
+    return bool(EMAIL_RE.match(email or ""))
+
+
+def validate_cpf(cpf: str) -> bool:
+    digitos = re.sub(r"\\D", "", cpf or "")
+    if not CPF_RE.match(digitos):
+        return False
+    if digitos == digitos[0] * 11:
+        return False
+    return True
+
+
+def validate_order_payload(payload: dict) -> list[str]:
+    erros = []
+    if not payload.get("customer_id"):
+        erros.append("customer_id obrigatorio")
+    if payload.get("amount_cents", 0) <= 0:
+        erros.append("amount_cents deve ser positivo")
+    email = payload.get("customer_email")
+    if email and not validate_email(email):
+        erros.append("email invalido")
+    return erros
+''',
+    "app/logging_setup.py": '''"""Configuracao de logging do acme/orders-api."""
+
+import logging
+
+FORMATO_PADRAO = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+def configure_logging(level: str = "INFO") -> None:
+    logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO), format=FORMATO_PADRAO)
+''',
+    "app/webhooks.py": '''"""Recebe e despacha webhooks de parceiros externos do acme/orders-api."""
+
+import hashlib
+import hmac
+
+HANDLERS: dict = {}
+
+
+class WebhookError(Exception):
+    pass
+
+
+def verify_signature(payload: bytes, signature: str, secret: str) -> bool:
+    esperado = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, signature)
+
+
+def register_handler(event_type: str):
+    def decorator(func):
+        HANDLERS[event_type] = func
+        return func
+
+    return decorator
+
+
+def dispatch_webhook(event_type: str, payload: dict, signature: str, raw_body: bytes, secret: str) -> dict:
+    if not verify_signature(raw_body, signature, secret):
+        raise WebhookError("assinatura invalida")
+
+    handler = HANDLERS.get(event_type)
+    if handler is None:
+        return {"status": "ignorado", "motivo": f"sem handler para {event_type}"}
+
+    try:
+        resultado = handler(payload)
+    except Exception as exc:
+        raise WebhookError(f"handler falhou para {event_type}: {exc}") from exc
+
+    return {"status": "processado", "resultado": resultado}
+''',
+    "app/audit.py": '''"""Trilha de auditoria de acoes sensiveis do acme/orders-api."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass
+class AuditEvent:
+    actor: str
+    action: str
+    target: str
+    when: datetime
+
+
+_EVENTOS: list = []
+
+
+def log_audit_event(actor: str, action: str, target: str, when: datetime) -> AuditEvent:
+    evento = AuditEvent(actor=actor, action=action, target=target, when=when)
+    _EVENTOS.append(evento)
+    return evento
+
+
+def events_for(target: str) -> list:
+    return [e for e in _EVENTOS if e.target == target]
+''',
+}
 
 # commits que tocam dois arquivos juntos, para o sinal de acoplamento
 COUPLING_PLANS = [
     (("app/config.py", "app/pricing.py"), 5, "chore", ["config e desconto"]),
-    (("app/config.py", "app/notifications.py"), 4, "chore", ["config e canal de envio"]),
+    (("app/config.py", "app/notifications.py"), 1, "chore", ["config e canal de envio"]),
     (("app/config.py", "app/orders.py"), 3, "chore", ["config e janela de cancelamento"]),
     (("app/pricing.py", "app/orders.py"), 4, "feat", ["preco no fluxo de pedido"]),
-    (("app/refunds.py", "app/payments.py"), 3, "feat", ["estorno no provedor de pagamento"]),
-    (("app/notifications.py", "app/orders.py"), 2, "refactor", ["aviso de status do pedido"]),
+    (("app/refunds.py", "app/payments.py"), 1, "feat", ["estorno no provedor de pagamento"]),
+    (("app/notifications.py", "app/orders.py"), 1, "refactor", ["aviso de status do pedido"]),
 ]
 
 FILLER_FILES = [
@@ -295,19 +473,27 @@ def build_events() -> list[dict]:
 
 
 def seed_initial_commit() -> None:
-    """Um commit inicial com sete dos oito modulos (tudo menos export.py,
-    que so aparece perto do fim - e o arquivo novo sem historico)."""
+    """Um commit inicial com sete dos oito modulos reais (tudo menos
+    export.py, que so aparece perto do fim - e o arquivo novo sem historico)
+    mais os modulos sinteticos extras que so existem no history_repo, pra
+    dar volume ao ranking."""
     app_dir = REPO_DIR / "app"
     app_dir.mkdir(parents=True)
     (app_dir / "__init__.py").write_text((REAL_APP_DIR / "__init__.py").read_text())
-    for nome in ("orders.py", "refunds.py", "payments.py", "pricing.py", "inventory.py", "notifications.py", "config.py"):
+    reais = ("orders.py", "refunds.py", "payments.py", "pricing.py", "inventory.py", "notifications.py", "config.py")
+    for nome in reais:
         (app_dir / nome).write_text((REAL_APP_DIR / nome).read_text())
+    for rel, conteudo in SYNTHETIC_MODULES.items():
+        (REPO_DIR / rel).write_text(conteudo)
 
     (REPO_DIR / ".gitignore").write_text("__pycache__/\n*.pyc\n")
 
-    arquivos = [app_dir / "__init__.py"] + [app_dir / n for n in (
-        "orders.py", "refunds.py", "payments.py", "pricing.py", "inventory.py", "notifications.py", "config.py"
-    )] + [REPO_DIR / ".gitignore"]
+    arquivos = (
+        [app_dir / "__init__.py"]
+        + [app_dir / n for n in reais]
+        + [REPO_DIR / rel for rel in SYNTHETIC_MODULES]
+        + [REPO_DIR / ".gitignore"]
+    )
     commit(arquivos, START_DATE, author_idx=0, message="feat: inicia o acme/orders-api")
 
 
@@ -338,6 +524,11 @@ def main() -> None:
 
     seed_initial_commit()
 
+    # export.py (D) so aparece perto do fim: quando for tocado pela primeira
+    # vez, precisa nascer com codigo real (senao o filtro de arquivo trivial
+    # de risk/score.py ignora ele, e ele nunca chega a ser avaliado)
+    conteudo_inicial = {"app/export.py": (REAL_APP_DIR / "export.py").read_text()}
+
     eventos = build_events()
     contagem: dict[str, int] = {}
     for evento in eventos:
@@ -345,7 +536,7 @@ def main() -> None:
         arquivos = []
         for rel in evento["arquivos"]:
             caminho = REPO_DIR / rel
-            touch(caminho, evento["mensagem"])
+            touch(caminho, evento["mensagem"], initial=conteudo_inicial.get(rel))
             arquivos.append(caminho)
             contagem[rel] = contagem.get(rel, 0) + 1
         commit(arquivos, when, evento["autor"], evento["mensagem"])
