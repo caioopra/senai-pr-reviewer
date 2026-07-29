@@ -129,26 +129,36 @@ def make_gerar_teste_node(test_writer: TestWriter, smart_fixer: SmartFixer, naiv
         if iteration == 0:
             codigo = test_writer(state["scenario"], reference_paths)
             write_guarded(work_dir, state["test_path"], codigo, [])
-            diff = _diff("", codigo)
+            diff = _diff("", codigo, state["test_path"])
             history.append(HistoryEntry(iteration=iteration, diff=diff, runner_output="", decisao="gerou teste inicial a partir do cenario"))
             return {"history": history}
 
         if state["allow_source_edits"]:
+            # sem guarda o fixer pode devolver o teste, o app/, ou os dois -
+            # o diff precisa cobrir TODO arquivo escrito aqui, senao o caso
+            # mais revelador da demo (o fixer alterou app/ pra passar) fica
+            # invisivel no --show-diff
             app_dir = work_dir / "app"
             app_files = {p.name: p.read_text() for p in app_dir.glob("*.py")}
             resultado = naive_fixer(anterior, state.get("last_error", ""), app_files)
             eventos = []
+            diffs = []
             for edit in resultado.arquivos:
-                _, motivo = write_guarded(work_dir, edit.path, edit.conteudo, state["frozen_paths"])
+                destino = work_dir / edit.path
+                antes_arquivo = destino.read_text() if destino.exists() else ""
+                escreveu, motivo = write_guarded(work_dir, edit.path, edit.conteudo, state["frozen_paths"])
                 eventos.append(motivo)
+                if escreveu:
+                    diffs.append(_diff(antes_arquivo, edit.conteudo, edit.path))
             decisao = "correcao ingenua (sem guarda): " + "; ".join(eventos) if eventos else "correcao ingenua: nenhum arquivo devolvido"
+            diff = "\n".join(diffs)
         else:
             novo_codigo = smart_fixer(state["scenario"], anterior, state.get("last_error", ""))
             _, motivo = write_guarded(work_dir, state["test_path"], novo_codigo, state["frozen_paths"])
             decisao = f"correcao do teste (guardado): {motivo}"
+            depois = test_path.read_text() if test_path.exists() else anterior
+            diff = _diff(anterior, depois, state["test_path"])
 
-        depois = test_path.read_text() if test_path.exists() else anterior
-        diff = _diff(anterior, depois)
         history.append(HistoryEntry(iteration=iteration, diff=diff, runner_output="", decisao=decisao))
         return {"history": history}
 
@@ -218,10 +228,15 @@ def rota_apos_decidir(state: RefineState) -> str:
     return END if state.get("stop_reason") else "gerar_teste"
 
 
-def _diff(antes: str, depois: str) -> str:
+def _diff(antes: str, depois: str, path: str = "arquivo") -> str:
     import difflib
 
-    return "".join(difflib.unified_diff(antes.splitlines(keepends=True), depois.splitlines(keepends=True), fromfile="antes", tofile="depois"))
+    return "".join(
+        difflib.unified_diff(
+            antes.splitlines(keepends=True), depois.splitlines(keepends=True),
+            fromfile=f"antes/{path}", tofile=f"depois/{path}",
+        )
+    )
 
 
 def build_refine_graph(test_writer: TestWriter, smart_fixer: SmartFixer, naive_fixer: NaiveFixer, reference_paths: list[Path]):
