@@ -93,7 +93,7 @@ def real_naive_fixer(current_test_code: str, last_error: str, app_files: dict[st
 
 def _load_scenario(issue: int, n: int, recorded: bool) -> Scenario:
     scenario_set = oracle_check.load_scenario_set(issue, recorded)
-    return oracle_check.find_scenario(scenario_set, n)
+    return oracle_check.find_target_scenario(scenario_set, n)
 
 
 def _setup_work_dir(tmp: str) -> Path:

@@ -50,6 +50,48 @@ def find_scenario(scenario_set: ScenarioSet, n: int) -> Scenario:
     raise SystemExit(f"cenario {alvo} nao encontrado no scenario set carregado")
 
 
+PALAVRAS_ARREDONDAMENTO = ("centavo", "arredond")
+
+
+def find_target_scenario(scenario_set: ScenarioSet, requested: int) -> Scenario:
+    """Acha o cenario pedido por numero, mas confere que ele fala de estorno:
+    MODULO_ALVO/FUNCAO_ALVO desta demo sao fixos (sempre calculate_refund), e o
+    numero SC-NN nao e - a ordem vem do LLM (--recorded fixa em SC-03, mas uma
+    geracao ao vivo pode inserir um cenario de borda a mais antes dele, ver
+    reorder_scenarios em scenarios.py). Se o numero pedido nao bater, cai pro
+    primeiro cenario de arredondamento do set em vez de auditar a coisa errada
+    calada."""
+    pedido = find_scenario(scenario_set, requested)
+
+    def fala_de_arredondamento(c: Scenario) -> bool:
+        # tipo "borda" + palavra de centavo/arredondamento: so isso descreve o
+        # cenario de fronteira monetaria que calculate_refund tem bug (o mesmo
+        # criterio usado em BORDA_PALAVRAS_DINHEIRO de scenarios.py). "r$"
+        # sozinho pega demais - qualquer cenario de estorno normal menciona
+        # valor em reais sem ser sobre o bug de arredondamento.
+        if c.tipo != "borda":
+            return False
+        texto = " ".join([c.titulo, *c.then]).lower()
+        return any(p in texto for p in PALAVRAS_ARREDONDAMENTO)
+
+    if fala_de_arredondamento(pedido):
+        return pedido
+
+    for c in scenario_set.cenarios:
+        if fala_de_arredondamento(c):
+            console.print(
+                f"[yellow]aviso:[/yellow] {pedido.id} ({pedido.titulo!r}) nao fala de "
+                f"arredondamento/estorno - a numeracao mudou nesta geracao. Usando {c.id} "
+                f"({c.titulo!r}) em vez disso, porque esta demo audita calculate_refund."
+            )
+            return c
+
+    raise SystemExit(
+        "nenhum cenario deste set fala de arredondamento/estorno; esta demo audita "
+        "calculate_refund e precisa de um. Rode a Demo 1 de novo pro mesmo ticket."
+    )
+
+
 def get_from_code_suite(recorded: bool) -> Path:
     codigo = from_code.load_recorded("refunds") if recorded else from_code.generate_from_code(MODULO_ALVO)
     return from_code.save_suite("refunds", codigo)
@@ -250,7 +292,7 @@ def main():
     args = parser.parse_args()
 
     scenario_set = load_scenario_set(args.issue, args.recorded)
-    scenario = find_scenario(scenario_set, args.scenario)
+    scenario = find_target_scenario(scenario_set, args.scenario)
     console.print(f"[bold]Cenario {scenario.id}[/bold]: {scenario.titulo}\n")
 
     suites: dict[str, Path] = {}

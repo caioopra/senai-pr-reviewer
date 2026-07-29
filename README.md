@@ -95,6 +95,14 @@ uv run python -m pr_reviewer.testgen.loop --scenario 3 --allow-source-edits
 A Demo 2 precisa que a Demo 1 ja tenha rodado para o ticket 42 (ela le
 `out/scenarios/issue_42.json`); o mesmo vale pra Demo 3.
 
+`--scenario 3` e o numero no set gravado (`--recorded`), mas ao vivo o LLM
+pode gerar um cenario de borda a mais (ex: "cancela 1 minuto apos o prazo"
+alem de "cancela exatamente no prazo") e empurrar o cenario de arredondamento
+pra SC-04. As Demos 2 e 3 conferem isso sozinhas: se o numero pedido nao for
+sobre arredondamento, elas avisam e usam o cenario certo (a auditoria so faz
+sentido pra `calculate_refund`, entao nao ha por que travar a aula por causa
+da numeracao).
+
 **Nota sobre o `mutmut run`:** o slide mostrava
 `mutmut run --paths-to-mutate app/refunds.py`. O mutmut 2.x (que suporta essa
 flag) quebra neste projeto porque nao roda em Python 3.14; o mutmut 3.x
